@@ -15,6 +15,7 @@ class State(StrEnum):
     REFUNDED = 'REFUNDED'
     DENIED = 'DENIED'
     ESCALATED = 'ESCALATED'
+    CANCELLED = 'CANCELLED'
 
 
 class Arguments(BaseModel):
@@ -38,12 +39,17 @@ class Escalation(Arguments):
     reason: str = Field(min_length=1, max_length=300)
 
 
+class Cancel(Arguments):
+    pass
+
+
 TOOLS = {
     'verify_identity': (Identity, 'Verify the mock account using the email and four-digit demo PIN supplied by the customer. Never invent credentials.'),
     'retrieve_policy': (Query, 'Retrieve subscription/refund policy evidence. Always retrieve before answering policy questions or checking eligibility. Low confidence automatically escalates.'),
     'check_eligibility': (Transaction, 'Check the disputed transaction against code-enforced policy after identity and retrieval. Produces a pending refund requiring explicit confirmation.'),
     'execute_refund': (Transaction, 'Execute the pending mock refund only after the customer explicitly confirms. Idempotent per session and transaction.'),
     'create_escalation': (Escalation, 'Create a structured human-review ticket for unknown policy, contract review, or tool failure. Never promise approval.'),
+    'cancel_refund': (Cancel, 'Withdraw the pending refund proposal. Never reverses an already committed refund.'),
 }
 
 
@@ -68,6 +74,14 @@ class Actions:
         args = TOOLS[name][0].model_validate(args).model_dump()
         s = self.store.session(sid)
         c = CUSTOMERS[s['scenario']]
+        if name == 'cancel_refund':
+            with self.store.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                current = db.execute('SELECT pending,state FROM sessions WHERE id=?', (sid,)).fetchone()
+                if current['pending']:
+                    db.execute("UPDATE sessions SET pending=NULL,state='CANCELLED' WHERE id=?", (sid,))
+                    return {'cancelled': True, 'transaction_id': current['pending'], 'simulated': True}
+                return {'cancelled': current['state'] == 'CANCELLED', 'reason': 'No pending refund proposal; recorded refunds are unchanged'}
         if name == 'verify_identity':
             if s['attempts'] >= 5:
                 return {'error': 'Demo identity attempts exhausted', **self.escalate(sid, 'Identity verification failed repeatedly')}
@@ -80,7 +94,7 @@ class Actions:
             if s['fault'] == 'retrieval':
                 self.store.update(sid, fault=None, evidence=None)
                 raise RuntimeError('Simulated policy service timeout')
-            result = self.rag.search(args['question'])
+            result = {**self.rag.search(args['question']), 'query': args['question']}
             self.store.update(sid, evidence=json.dumps(result))
             if not result['sufficient']:
                 result['escalation'] = self.escalate(sid, 'Insufficient policy evidence')

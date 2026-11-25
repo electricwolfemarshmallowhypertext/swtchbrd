@@ -7,3 +7,7 @@ frontend/dist
 **/__pycache__
 .pytest_cache
 *.log
+MAP.md
+MAP-reference.png
+frontend/test-results
+frontend/playwright-report

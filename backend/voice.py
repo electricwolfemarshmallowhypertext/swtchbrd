@@ -4,6 +4,8 @@ import json
 from contextlib import aclosing
 
 from elevenlabs import AsyncElevenLabs
+from elevenlabs.core.api_error import ApiError
+import httpx
 from fastapi import HTTPException, WebSocket
 
 
@@ -21,10 +23,20 @@ class Voice:
         if not self.configured:
             raise HTTPException(503, 'Configure ELEVENLABS_API_KEY and ELEVENLABS_ENGINE_ID to enable real voice.')
         if not self.engine:
-            self.engine = await self.client.speech_engine.get(self.settings.elevenlabs_engine_id)
+            self.engine = await self.client.speech_engine.get(self.settings.elevenlabs_engine_id, request_options={'max_retries': 0, 'timeout_in_seconds': 15})
         return self.engine
 
     async def token(self, sid):
+        try:
+            return await self._token(sid)
+        except HTTPException:
+            raise
+        except (ApiError, httpx.HTTPError, TimeoutError) as exc:
+            status = 429 if getattr(exc, 'status_code', None) == 429 else 503
+            self.store.event(sid, 'voice-token', 'voice.failed', {'error_type': type(exc).__name__, 'status': status, 'reservation_policy': 'Any existing reservation is retained'})
+            raise HTTPException(status, 'Voice provider unavailable. No voice session was started; retry later. Existing reservations are retained.', headers={'Retry-After': '30'}) from exc
+
+    async def _token(self, sid):
         engine = await self.resource()
         # Refuse a public/unbounded engine: browser-only timeouts are not spending controls.
         config = engine.config
@@ -36,7 +48,7 @@ class Voice:
             reservation = self.store.reserve(sid, 'elevenlabs', amount, self.settings)
         except ValueError as exc:
             raise HTTPException(429, str(exc)) from exc
-        response = await self.client.conversational_ai.conversations.get_webrtc_token(agent_id=self.settings.elevenlabs_engine_id)
+        response = await self.client.conversational_ai.conversations.get_webrtc_token(agent_id=self.settings.elevenlabs_engine_id, request_options={'max_retries': 0, 'timeout_in_seconds': 15})
         grant = self.store.grant(sid)
         self.store.event(sid, reservation, 'voice.reserved', {'max_seconds': self.settings.voice_max_seconds, 'reserved_cost_usd': amount, 'actual_cost_usd': None, 'note': 'Conservative reservation. Actual credits and billing are reported by ElevenLabs.'})
         return {'token': response.token, 'grant': grant, 'max_seconds': self.settings.voice_max_seconds}

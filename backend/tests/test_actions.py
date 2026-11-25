@@ -1,8 +1,10 @@
 import asyncio
 import json
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+import anyio
 
 from backend.store import Store
 from .conftest import turn
@@ -35,6 +37,73 @@ async def test_timeout_after_commit_retries_without_duplicate(system):
     assert len(store.snapshot(sid)['refunds']) == 1
     assert 'no second refund' in store.history(sid)[-1]['text']
     assert any(e['kind'] == 'tool.failed' for e in store.events(sid))
+
+
+async def test_receipt_follow_up_reuses_confirmed_result_without_tools(system):
+    _, store, service = system
+    sid = await prepare(store, service)
+    await turn(service, sid, 'confirm refund', 'confirm-1')
+    receipt = store.snapshot(sid)['refunds'][0]
+    tools_before = [e for e in store.events(sid) if e['kind'].startswith('tool.')]
+    await turn(service, sid, 'What is the reference for that same refund?', 'follow-up')
+    assert receipt['receipt'] in store.history(sid)[-1]['text']
+    assert store.snapshot(sid)['refunds'] == [receipt]
+    assert [e for e in store.events(sid) if e['kind'].startswith('tool.')] == tools_before
+
+
+async def test_running_action_yields_and_cancellation_records_atomic_result(system, monkeypatch):
+    _, store, service = system
+    sid = await prepare(store, service)
+    entered, release = threading.Event(), threading.Event()
+    original = service.actions.run
+
+    def gated_action(*args):
+        entered.set()
+        assert release.wait(5), 'Test did not release the action'
+        return original(*args)
+
+    monkeypatch.setattr(service.actions, 'run', gated_action)
+    task = asyncio.create_task(turn(service, sid, 'confirm refund', 'cancel-during-action'))
+    try:
+        assert await asyncio.wait_for(asyncio.to_thread(entered.wait, 3), 4)
+        assert store.events(sid)[-1]['kind'] == 'tool.started'
+        assert service.locks[sid].locked()
+        task.cancel()
+        await asyncio.sleep(0)
+        assert service.locks[sid].locked()
+    finally:
+        release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert len(store.snapshot(sid)['refunds']) == 1
+    assert store.history(sid)[-1]['status'] == 'interrupted'
+    assert not service.locks[sid].locked()
+    assert [e['kind'] for e in store.events(sid)][-3:] == ['tool.completed', 'turn.interrupted', 'turn.finished']
+
+
+async def test_http_style_cancel_scope_preserves_in_flight_refund(system, monkeypatch):
+    _, store, service = system
+    sid = await prepare(store, service)
+    entered, release = threading.Event(), threading.Event()
+    original = service.actions.run
+
+    def gated_action(*args):
+        entered.set()
+        assert release.wait(5)
+        return original(*args)
+
+    monkeypatch.setattr(service.actions, 'run', gated_action)
+    async with anyio.create_task_group() as group:
+        group.start_soon(turn, service, sid, 'confirm refund', 'http-cancel')
+        try:
+            assert await asyncio.wait_for(asyncio.to_thread(entered.wait, 3), 4)
+            group.cancel_scope.cancel()
+        finally:
+            release.set()
+    assert len(store.snapshot(sid)['refunds']) == 1
+    assert store.history(sid)[-1]['status'] == 'interrupted'
+    assert not service.locks[sid].locked()
+    assert store.events(sid)[-1]['data']['status'] == 'interrupted'
 
 
 @pytest.mark.parametrize('scenario,state', [('jordan', 'DENIED'), ('alex', 'ESCALATED')])

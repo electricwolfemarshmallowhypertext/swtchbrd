@@ -1,59 +1,146 @@
-import { expect, test } from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 
-test('refund recovery, trace evidence, reload continuity, and unknown policy', async ({ page }) => {
+async function message(page: Page, text: string) {
+  await page.getByRole('button', {name: 'Switch to chat'}).click();
+  await page.getByRole('textbox', {name: 'Message', exact: true}).fill(text);
+  await page.getByRole('button', {name: 'Send message'}).click();
+}
+async function nav(page: Page, name: string) {
+  await page.locator('.sidebar').getByRole('button', {name, exact: true}).click();
+}
+
+test('refund approval, failed acknowledgement recovery, real diagnostics and persistence', async ({page}) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({width: 1672, height: 941});
   await page.goto('/');
   await expect(page.getByText('Fixture mode · no LLM spend')).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Switch to voice'})).toBeDisabled();
-  await page.screenshot({path: 'test-results/desktop.png', fullPage: true});
-  await page.getByRole('button', {name: 'Start a conversation'}).click();
-  await page.getByRole('textbox', {name: 'Message', exact: true}).fill('Refund please. maya@example.com 4242');
-  await page.getByRole('button', {name: 'Send message'}).click();
+  await expect(page.locator('.voice-unavailable')).toHaveText('Voice demo unavailable');
+  await expect(page.locator('.stage')).toHaveCount(4);
+  await expect(page.getByTestId('live-signal')).toHaveCount(0);
+  await page.screenshot({path: 'test-results/desktop-empty.png', fullPage: true, animations: 'disabled'});
+  await page.getByRole('button', {name: 'Ask your own question'}).click();
+  await message(page, 'Refund please. maya@example.com 4242');
   await expect(page.getByRole('button', {name: 'Confirm refund', exact: true})).toBeVisible();
-  await expect(page.locator('.evidence summary').filter({hasText: 'Duplicate charge refunds'})).toBeVisible();
-  await page.getByText('Recovery controls', {exact: false}).click();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'awaiting');
+  await expect(page.locator('.receipt')).toHaveCount(0);
+  await nav(page, 'Knowledge');
+  const policy = page.locator('.evidence details').filter({hasText: 'Duplicate charge refunds'}).first();
+  await policy.locator('summary').click();
+  await expect(policy.getByText('Synthetic support document · Version 1')).toBeVisible();
+  const sourceLink = policy.getByRole('link', {name: /duplicate-refunds.md · Lines/});
+  await expect(sourceLink).toBeVisible();
+  const sourceResponse = await page.request.get((await sourceLink.getAttribute('href'))!);
+  expect(sourceResponse.status()).toBe(200);
+  expect(await sourceResponse.text()).toContain('synthetic = true');
+  const excerpt = await policy.locator('p').filter({hasNot: page.locator('.source-label')}).allTextContents();
+  expect(await sourceResponse.text()).toContain(excerpt.at(-1)!);
+  await page.screenshot({path: '../data/validation/chunk-evidence.png', fullPage: true, animations: 'disabled'});
+  await page.getByRole('button', {name: 'Close Knowledge'}).click();
+  await nav(page, 'Tools');
   await page.getByRole('button', {name: 'Lose next refund acknowledgement'}).click();
   await expect(page.getByText('Armed: refund after commit')).toBeVisible();
+  await page.getByRole('button', {name: 'Close Tools'}).click();
   await page.getByRole('button', {name: 'Confirm refund', exact: true}).click();
-  await expect(page.getByText('Simulated refund confirmed · $29.00', {exact: true})).toBeVisible();
+  await expect(page.locator('.receipt')).toBeVisible();
   await expect(page.getByText(/The retry recovered the existing refund/)).toBeVisible();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'resolved');
+  await expect(page.locator('.receipt .refund-amount')).toHaveText('$29.00');
+  await expect(page.locator('.receipt .unavailable')).toHaveText('Not provided');
+  await expect(page.locator('.conversation-scroll .tool-row.failed')).toHaveCount(1);
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Refund receipt', exact: true}).click();
+  const download = await downloadEvent;
+  const saved = JSON.parse(await readFile((await download.path())!, 'utf8'));
+  expect(saved).toMatchObject({simulated: true, status: 'completed', amount: '$29.00', payment_method: null});
+  await nav(page, 'Observability');
+  await page.getByRole('tab', {name: 'Metrics', exact: true}).click();
+  await expect(page.getByText('Latest turn · end-to-end')).toBeVisible();
+  await expect(page.getByText('Voice first-audio latency')).toBeVisible();
+  await page.getByRole('tab', {name: 'Metrics', exact: true}).press('ArrowRight');
+  await expect(page.getByRole('tab', {name: 'Usage', exact: true})).toBeFocused();
+  await expect(page.getByText('Not reported', {exact: true})).toBeVisible();
+  await page.getByRole('tab', {name: 'Cost', exact: true}).click();
+  await expect(page.getByRole('heading', {name: 'Estimated API cost'})).toBeVisible();
+  await page.getByRole('tab', {name: 'Trace', exact: true}).click();
+  await page.getByRole('button', {name: 'Close observability', exact: true}).click();
+  await expect(page.locator('.inspector')).toHaveCount(0);
+  await nav(page, 'Observability');
+  await expect(page.locator('.inspector')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Simulated refund confirmed · $29.00', {exact: true})).toBeVisible();
-  await page.screenshot({path: 'test-results/refund-recovery.png', fullPage: true});
-  await page.getByRole('button', {name: 'New session'}).click();
+  await nav(page, 'Observability');
+  await expect(page.locator('.receipt')).toBeVisible();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'resolved');
+  await expect(page.locator('.inspector .execution-trace').getByText('execute_refund', {exact: true})).toHaveCount(2);
+  await page.locator('.conversation-scroll').evaluate(el => el.scrollTo(0, el.scrollHeight));
+  await page.screenshot({path: 'test-results/refund-recovery.png', fullPage: true, animations: 'disabled'});
+  await nav(page, 'Sessions');
+  await page.getByRole('button', {name: 'New session', exact: true}).click();
   await page.getByRole('button', {name: 'Ask an unknown policy question'}).click();
   await expect(page.locator('.ticket')).toBeVisible();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'escalated');
+  await expect(page.locator('.receipt')).toHaveCount(0);
   await expect(page.getByText(/cannot support that answer/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('out-of-policy and contract-review scenarios deny automatic refunds', async ({ page }) => {
+test('out-of-policy and contract-review outcomes never show resolved', async ({page}) => {
   await page.goto('/');
+  await page.getByRole('button', {name: 'Open account'}).click();
   await page.getByLabel('Choose a customer').selectOption('jordan');
-  await page.getByRole('button', {name: 'Start a conversation'}).click();
-  await page.getByRole('textbox', {name: 'Message', exact: true}).fill('Refund please. jordan@example.com 1818');
-  await page.getByRole('button', {name: 'Send message'}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Start a conversation'}).click();
+  await message(page, 'Refund please. jordan@example.com 1818');
   await expect(page.locator('.message-bubble').filter({hasText: 'Charge is 45 days old; policy limit is 30 days'})).toBeVisible();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'denied');
   await expect(page.locator('.receipt')).toHaveCount(0);
-  await expect(page.getByRole('textbox', {name: 'Message', exact: true})).toBeEnabled();
+  await page.getByRole('button', {name: 'Open account'}).click();
   await page.getByLabel('Choose a customer').selectOption('alex');
-  await expect(page.getByRole('textbox', {name: 'Message', exact: true})).toBeEnabled();
-  await page.getByRole('textbox', {name: 'Message', exact: true}).fill('Refund please. alex@example.com 9090');
-  await page.getByRole('button', {name: 'Send message'}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await message(page, 'Refund please. alex@example.com 9090');
   await expect(page.locator('.ticket')).toBeVisible();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'escalated');
   await expect(page.locator('.receipt')).toHaveCount(0);
 });
 
-test('mobile layout fits the viewport and supports chat', async ({ page }) => {
+test('mobile and tablet preserve chat, accessible drawers, and viewport width', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
-  await page.getByRole('button', {name: 'Start a conversation'}).click();
-  await expect(page.getByRole('textbox', {name: 'Message', exact: true})).toBeEnabled();
-  await page.getByRole('textbox', {name: 'Message', exact: true}).fill('I was charged twice');
-  await page.getByRole('button', {name: 'Send message'}).click();
+  await page.getByRole('button', {name: 'Ask your own question'}).click();
+  await message(page, 'I was charged twice');
   await expect(page.locator('.message-bubble').filter({hasText: 'Please provide the demo account email'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Stop response'})).toHaveCount(0);
+  await page.getByRole('button', {name: 'Open navigation'}).click();
+  await page.getByRole('dialog', {name: 'Navigation', exact: true}).getByRole('button', {name: 'Observability', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: 'Observability', exact: true})).toBeVisible();
+  await page.getByRole('tab', {name: 'Metrics'}).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({path: 'test-results/mobile.png', fullPage: true, animations: 'disabled'});
+  await page.setViewportSize({width: 1024, height: 768});
+  await page.getByRole('button', {name: 'Switch to chat'}).click();
   await expect(page.getByRole('textbox', {name: 'Message', exact: true})).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({path: 'test-results/mobile.png', fullPage: true});
+  await page.screenshot({path: 'test-results/tablet.png', fullPage: true, animations: 'disabled'});
+});
+
+test('retrieval failure is explicit and cancellation does not create a success', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Ask your own question'}).click();
+  await expect(page.getByRole('textbox', {name: 'Message', exact: true})).toBeEnabled();
+  await nav(page, 'Tools');
+  await page.getByRole('button', {name: 'Fail next policy lookup'}).click();
+  await page.getByRole('button', {name: 'Close Tools'}).click();
+  await message(page, 'Refund please. maya@example.com 4242');
+  await expect(page.locator('.conversation-scroll .tool-row.failed')).toBeVisible();
+  await expect(page.locator('.ticket')).toBeVisible();
+  await expect(page.locator('.receipt')).toHaveCount(0);
+  await nav(page, 'Sessions');
+  await page.getByRole('button', {name: 'New session', exact: true}).click();
+  await message(page, 'I was charged twice');
+  await page.getByRole('button', {name: 'Stop response'}).click();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'cancelled');
+  await expect(page.locator('.receipt')).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Continue in chat'})).toBeVisible();
 });

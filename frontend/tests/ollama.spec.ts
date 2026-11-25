@@ -1,0 +1,51 @@
+import {expect, test} from '@playwright/test';
+import {mkdir} from 'node:fs/promises';
+
+test('local Ollama: real tool chain, approval, receipt continuity and usage', async ({page}) => {
+  test.skip(process.env.SWTCHBRD_TEST_OLLAMA !== '1', 'Requires the explicitly enabled local Ollama backend');
+  test.setTimeout(120000);
+  await page.setViewportSize({width: 1672, height: 941});
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.getByText('Ollama · Local · qwen3.5:4b')).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Switch to voice'})).toBeDisabled();
+  await page.getByRole('button', {name: 'Ask your own question'}).click();
+  async function send(text: string) {
+    await page.getByRole('button', {name: 'Switch to chat'}).click();
+    await page.getByRole('textbox', {name: 'Message', exact: true}).fill(text);
+    await page.getByRole('button', {name: 'Send message'}).click();
+    await expect(page.getByRole('button', {name: 'Stop response'})).toHaveCount(0, {timeout: 45000});
+  }
+  await send('I was charged twice this month. Can I get a refund?');
+  await expect(page.locator('.message-bubble').last()).toContainText(/PIN/i);
+  await send('maya@example.com 4242');
+  await expect(page.getByRole('button', {name: 'Confirm refund', exact: true})).toBeVisible();
+  await expect(page.locator('.conversation-scroll .tool-row.completed')).toHaveCount(3);
+  const sid = await page.evaluate(() => localStorage.getItem('swtchbrd_session'));
+  expect((await (await page.request.get(`/api/sessions/${sid}`)).json()).refunds).toEqual([]);
+  await send('Yes, go ahead.');
+  await expect(page.locator('.message-bubble').last()).toContainText('confirm refund');
+  expect((await (await page.request.get(`/api/sessions/${sid}`)).json()).refunds).toEqual([]);
+  await page.getByRole('button', {name: 'Confirm refund', exact: true}).click();
+  await expect(page.locator('.receipt .refund-amount')).toHaveText('$29.00', {timeout: 45000});
+  await expect(page.getByRole('button', {name: 'Stop response'})).toHaveCount(0);
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'resolved');
+  const completed = await (await page.request.get(`/api/sessions/${sid}`)).json();
+  expect(completed.refunds).toHaveLength(1);
+  await mkdir('../data/validation', {recursive: true});
+  await page.screenshot({path: '../data/validation/ollama-active.png', animations: 'disabled'});
+  const tools = await page.locator('.conversation-scroll .tool-row').count();
+  await send('What is the reference for that same refund?');
+  await expect(page.locator('.message-bubble').last()).toContainText(completed.refunds[0].receipt);
+  await expect(page.locator('.conversation-scroll .tool-row')).toHaveCount(tools);
+  expect((await (await page.request.get(`/api/sessions/${sid}`)).json()).refunds).toEqual(completed.refunds);
+  await page.getByRole('tab', {name: 'Usage', exact: true}).click();
+  const inputTokens = page.locator('.metric-row').filter({hasText: 'Model input tokens'}).locator('strong');
+  expect(Number((await inputTokens.innerText()).replaceAll(',', ''))).toBeGreaterThan(0);
+  await page.getByRole('tab', {name: 'Cost', exact: true}).click();
+  await expect(page.getByText('Local Ollama: no per-token API charge. Hardware and electricity costs are excluded.')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.receipt .refund-amount')).toHaveText('$29.00');
+  expect(errors).toEqual([]);
+});

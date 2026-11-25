@@ -1,0 +1,103 @@
+import {expect, test} from '@playwright/test';
+import {mkdir, unlink, writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+
+test('Maya exact inquiry, authorization, active screenshots and same-refund follow-up', async ({page}) => {
+  test.setTimeout(120000);
+  const directory = resolve('../data/validation/active-conversation');
+  await mkdir(directory, {recursive: true});
+  await unlink(resolve(directory, 'acting.png')).catch(() => {});
+  await page.setViewportSize({width: 1672, height: 941});
+  const observed: string[] = [];
+  const captured: string[] = [];
+  const attempts = new Set<string>();
+  const pendingShots: Promise<void>[] = [];
+  await page.exposeFunction('recordSignal', (state: string) => {
+    observed.push(state);
+    if (!['thinking', 'acting'].includes(state) || attempts.has(state)) return;
+    attempts.add(state);
+    const shot = (async () => {
+      const before = await page.getByTestId('live-signal').getAttribute('data-state');
+      const screenshot = await page.screenshot({animations: 'disabled'});
+      const after = await page.getByTestId('live-signal').getAttribute('data-state');
+      if (before === state && after === state) {captured.push(state); await writeFile(resolve(directory, `${state}.png`), screenshot);}
+    })();
+    pendingShots.push(shot);
+  });
+  await page.addInitScript(() => {
+    let previous = '';
+    new MutationObserver(() => {
+      const state = document.querySelector('[data-testid="live-signal"]')?.getAttribute('data-state');
+      if (state && state !== previous) {
+        previous = state;
+        void (window as unknown as {recordSignal: (state: string) => Promise<void>}).recordSignal(state);
+      }
+    }).observe(document, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-state']});
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Open observability', exact: true}).click();
+  await expect(page.locator('.inspector')).toBeVisible();
+  await page.getByRole('button', {name: 'Ask your own question'}).click();
+  const input = page.getByRole('textbox', {name: 'Message', exact: true});
+  await input.fill('I was charged twice this month. Can I get a refund?');
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'listening');
+  await expect(page.locator('.stage-listening')).toHaveAttribute('aria-current', 'step');
+  await page.screenshot({path: resolve(directory, 'listening.png'), animations: 'disabled'});
+  captured.push('listening');
+  await page.getByRole('button', {name: 'Send message'}).click();
+  await expect(page.locator('.message-bubble').filter({hasText: 'Please provide the demo account email'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Stop response'})).toHaveCount(0);
+  const sid = await page.evaluate(() => localStorage.getItem('swtchbrd_session'));
+  await page.getByRole('button', {name: 'Switch to chat'}).click();
+  await input.fill('maya@example.com 4242');
+  await page.getByRole('button', {name: 'Send message'}).click();
+  await expect(page.getByRole('button', {name: 'Confirm refund', exact: true})).toBeVisible();
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'awaiting');
+  await expect(page.locator('.conversation-scroll .tool-row.completed')).toHaveCount(3);
+  await expect(page.locator('.receipt')).toHaveCount(0);
+  const beforeApproval = await (await page.request.get(`/api/sessions/${sid}`)).json();
+  expect(beforeApproval.session.pending).toBeTruthy();
+  expect(beforeApproval.refunds).toEqual([]);
+  await page.screenshot({path: resolve(directory, 'awaiting-authorization.png'), animations: 'disabled'});
+  await page.getByRole('button', {name: 'Confirm refund', exact: true}).click();
+  await expect(page.locator('.receipt .refund-amount')).toHaveText('$29.00');
+  await expect(page.getByRole('button', {name: 'Stop response'})).toHaveCount(0);
+  await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'resolved');
+  await expect(page.locator('.stage-resolved')).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('.inspector .execution-trace').getByText('execute_refund', {exact: true})).toHaveCount(1);
+  await page.screenshot({path: resolve(directory, 'completed-refund.png'), animations: 'disabled'});
+  captured.push('resolved');
+  const completed = await (await page.request.get(`/api/sessions/${sid}`)).json();
+  expect(completed.refunds).toHaveLength(1);
+  const receipt = completed.refunds[0].receipt;
+  const traceBefore = await page.locator('.inspector .execution-trace').innerText();
+  await page.getByRole('tab', {name: 'Metrics', exact: true}).click();
+  await page.screenshot({path: resolve(directory, 'metrics.png'), animations: 'disabled'});
+  await page.getByRole('tab', {name: 'Usage', exact: true}).click();
+  await expect(page.getByText('No model usage events have been recorded.', {exact: false})).toBeVisible();
+  await page.getByRole('tab', {name: 'Cost', exact: true}).click();
+  await page.screenshot({path: resolve(directory, 'cost.png'), animations: 'disabled'});
+  await page.getByRole('tab', {name: 'Trace', exact: true}).click();
+  await page.getByRole('button', {name: 'Close observability', exact: true}).click();
+  await expect(page.locator('.inspector')).toHaveCount(0);
+  await page.getByRole('button', {name: 'Open observability', exact: true}).click();
+  await expect(page.locator('.inspector')).toBeVisible();
+  await page.getByRole('button', {name: 'Switch to chat'}).click();
+  await input.fill('What is the reference for that same refund?');
+  await page.getByRole('button', {name: 'Send message'}).click();
+  await expect(page.locator('.message-bubble').last()).toContainText(receipt);
+  await expect(page.getByRole('button', {name: 'Stop response'})).toHaveCount(0);
+  const followed = await (await page.request.get(`/api/sessions/${sid}`)).json();
+  expect(followed.session.id).toBe(sid);
+  expect(followed.session.verified).toBe(1);
+  expect(followed.session.pending).toBeNull();
+  expect(followed.refunds).toEqual(completed.refunds);
+  await expect(page.locator('.inspector .execution-trace').getByText('execute_refund', {exact: true})).toHaveCount(1);
+  await expect(page.locator('.inspector .execution-trace').getByText('verify_identity', {exact: true})).toHaveCount(1);
+  await expect(page.locator('.inspector .execution-trace').getByText('retrieve_policy', {exact: true})).toHaveCount(1);
+  await expect(page.locator('.inspector .execution-trace').getByText('check_eligibility', {exact: true})).toHaveCount(1);
+  await page.screenshot({path: resolve(directory, 'follow-up.png'), animations: 'disabled'});
+  await Promise.all(pendingShots);
+  expect(captured).toEqual(expect.arrayContaining(['listening', 'thinking', 'acting', 'resolved']));
+  await writeFile(resolve(directory, 'evidence.json'), JSON.stringify({session: sid, observedStates: observed, capturedStableStates: captured, receipt: completed.refunds[0], traceBeforeFollowUp: traceBefore, traceAfterFollowUp: await page.locator('.inspector .execution-trace').innerText(), voiceConfigured: false}, null, 2));
+});

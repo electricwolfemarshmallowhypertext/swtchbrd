@@ -12,6 +12,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ backend/
 COPY scripts/ scripts/
+COPY knowledge/ knowledge/
 COPY --from=frontend /app/frontend/dist frontend/dist/
 RUN useradd --create-home app && mkdir -p /app/data && chown -R app:app /app
 USER app

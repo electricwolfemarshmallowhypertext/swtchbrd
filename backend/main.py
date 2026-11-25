@@ -5,7 +5,7 @@ from contextlib import aclosing, asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -15,6 +15,7 @@ from .orchestrator import Orchestrator
 from .rag import PolicySearch
 from .store import Store
 from .voice import Voice
+from .rate_limit import RateLimiter
 
 
 class CreateSession(BaseModel):
@@ -40,17 +41,26 @@ def create_app(config: Settings = settings, search=None):
         app.state.orchestrator = Orchestrator(app.state.store, app.state.rag, config)
         app.state.voice = Voice(config, app.state.store, app.state.orchestrator)
         yield
-        if app.state.orchestrator.client:
-            await app.state.orchestrator.client.close()
+        await app.state.orchestrator.close()
         app.state.rag.close()
 
     app = FastAPI(title='swtchbrd', lifespan=lifespan)
+    app.state.rate_limiter = RateLimiter(config.rate_window_seconds, config.rate_max_keys)
 
     @app.middleware('http')
     async def protect(request: Request, call_next):
         if request.method in {'POST', 'PUT', 'DELETE', 'PATCH'} and request.url.path.startswith('/api/'):
             if request.headers.get('x-swtchbrd') != '1':
                 return Response('Missing application request header', status_code=403)
+            path = request.url.path
+            bucket = 'sessions' if path == '/api/sessions' else 'voice' if path.startswith('/api/sessions/') and path.endswith('/voice/token') else 'chat' if path.startswith('/api/sessions/') and path.endswith('/chat') else None
+            if bucket:
+                limit = {'sessions': config.rate_session_limit, 'chat': config.rate_chat_limit, 'voice': config.rate_voice_token_limit}[bucket]
+                peer = request.client.host if request.client else 'unknown'
+                denied = app.state.rate_limiter.check((peer, bucket), limit)
+                if denied:
+                    status, retry = denied
+                    return JSONResponse({'detail': 'Request limit reached. Retry after the indicated delay.'}, status_code=status, headers={'Retry-After': str(retry), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
         response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
@@ -70,11 +80,19 @@ def create_app(config: Settings = settings, search=None):
 
     @app.get('/api/health')
     async def health():
-        return {'status': 'ok', 'mode': 'live' if app.state.orchestrator.client else 'fixture', 'voice_configured': app.state.voice.configured, 'rag': 'qdrant-cloud' if config.qdrant_url else 'qdrant-local', 'model': config.anthropic_model, 'access_code_required': bool(config.demo_access_code)}
+        provider = app.state.orchestrator.provider
+        return {'status': 'ok', 'mode': 'fixture' if provider == 'fixture' else 'live', 'provider': provider, 'voice_configured': app.state.voice.configured, 'rag': 'qdrant-cloud' if config.qdrant_url else 'qdrant-local', 'model': config.ollama_model if provider == 'ollama' else config.anthropic_model if provider == 'anthropic' else None, 'access_code_required': bool(config.demo_access_code)}
 
     @app.get('/api/scenarios')
     async def scenarios():
         return CUSTOMERS  # Explicitly public synthetic demo data; never production identities.
+
+    @app.get('/api/knowledge/{document_id}', response_class=PlainTextResponse)
+    async def source_document(document_id: str, content_hash: str):
+        source = app.state.rag.source(document_id, content_hash)
+        if source is None:
+            raise HTTPException(404, 'This document version is not in the current index')
+        return source
 
     @app.post('/api/sessions')
     async def create(body: CreateSession, request: Request, response: Response):

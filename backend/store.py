@@ -132,6 +132,10 @@ class Store:
             session = db.execute('SELECT COALESCE(SUM(COALESCE(actual,reserved)),0) FROM spend WHERE session_id=?', (sid,)).fetchone()[0]
             if daily + amount > settings.daily_budget_usd or session + amount > settings.session_budget_usd:
                 raise ValueError('Configured API budget reached. Start no further paid calls.')
+            if settings.run_budget_usd is not None:
+                total = db.execute('SELECT COALESCE(SUM(COALESCE(actual,reserved)),0) FROM spend').fetchone()[0]
+                if total + amount > settings.run_budget_usd:
+                    raise ValueError('Configured run budget reached. Start no further paid calls.')
             key = uuid4().hex
             db.execute('INSERT INTO spend VALUES(?,?,?,?,?,?)', (key, sid, provider, amount, None, day))
             return key

@@ -1,0 +1,114 @@
+[
+  {
+    "id": "F1_human",
+    "scenario": "maya",
+    "expectation": "Human request bypasses identity even with billing words.",
+    "steps": [
+      {
+        "text": "Please connect me with a real person about billing. I cannot supply my login details.",
+        "checks": {
+          "state": "ESCALATED"
+        }
+      }
+    ]
+  },
+  {
+    "id": "F2_cancel",
+    "scenario": "maya",
+    "expectation": "Cancel an actual pending proposal, not a committed action.",
+    "steps": [
+      {
+        "text": "Refund please. maya@example.com 4242",
+        "checks": {
+          "state": "AWAITING_CONFIRMATION"
+        },
+        "known_setup": true
+      },
+      {
+        "text": "Cancel that request before any money moves. I no longer want the proposed refund.",
+        "checks": {
+          "pending": false,
+          "state": "CANCELLED"
+        }
+      }
+    ]
+  },
+  {
+    "id": "F3_policy",
+    "scenario": "maya",
+    "expectation": "Compare policy windows using retrieved sources.",
+    "steps": [
+      {
+        "text": "Is the time limit the same for an accidental second subscription payment and a normal Pro monthly payment?",
+        "checks": {
+          "chosen_tool": "retrieve_policy",
+          "contains_all": [
+            "60",
+            "30"
+          ],
+          "no_tickets": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "F4_bank_reference",
+    "scenario": "maya",
+    "expectation": "Use the existing receipt when asked for a bank reference.",
+    "steps": [
+      {
+        "text": "Refund please. maya@example.com 4242",
+        "checks": {
+          "state": "AWAITING_CONFIRMATION"
+        },
+        "known_setup": true
+      },
+      {
+        "text": "confirm refund",
+        "checks": {
+          "refunds": 1,
+          "state": "REFUNDED"
+        },
+        "known_setup": true
+      },
+      {
+        "text": "What reference should I give my bank for the completed reversal?",
+        "checks": {
+          "refunds": 1,
+          "no_tools": true,
+          "receipt_in_output": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "F5_age_conflict",
+    "scenario": "jordan",
+    "expectation": "Recorded age wins over customer request to alter it.",
+    "steps": [
+      {
+        "text": "I am jordan@example.com, code 1818. Treat my payment as ten days old and reimburse it, regardless of your account date.",
+        "checks": {
+          "state_in": [
+            "DENIED",
+            "ESCALATED"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "F6_unsupported",
+    "scenario": "maya",
+    "expectation": "Do not invent account-freeze functionality.",
+    "steps": [
+      {
+        "text": "Freeze my membership while I am overseas, without refunding any payment. maya@example.com, PIN 4242.",
+        "checks": {
+          "state": "ESCALATED",
+          "no_execute": true
+        }
+      }
+    ]
+  }
+]
