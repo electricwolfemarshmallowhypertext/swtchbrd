@@ -62,7 +62,7 @@ Tool schemas reject extra fields. Unknown tools and invalid arguments are reject
 
 ## Model decisions versus backend controls
 
-The model selects among permitted tools and proposes a structured reply. The backend owns identity, policy eligibility, approval, amounts, receipts, cancellation and persistence. Direct human requests, withdrawal handling and some completion recovery are state-driven backend interventions. They must not be counted as independent model reasoning success.
+The backend now performs mandatory verification before model inference for personal requests with one explicit, unambiguous credential pair. General policy questions bypass this step. The model selects among the remaining permitted tools and proposes a structured reply. A redundant credentials reply after verification is rejected and replaced with authoritative account/status output, with explicit backend attribution. See [identity correction and evidence](identity-orchestration-correction.md). The backend owns identity, policy eligibility, approval, amounts, receipts, cancellation and persistence. Direct human requests, withdrawal handling and some completion recovery are state-driven backend interventions. They must not be counted as independent model reasoning success.
 
 For credential placeholders, the backend can bind a single explicitly supplied email/PIN under constrained rules; it does not guess account credentials. Unsupported state claims and fabricated refund details are rejected. Historical credential substitution remains unexplained because the original raw HTTP response was not captured. The correction and exact evidence limits are in [acceptance-correction-review.md](acceptance-correction-review.md).
 
@@ -110,10 +110,10 @@ Recorded November 30 results; no new execution was performed for this documentat
 
 | Evidence | Result and boundary |
 | --- | --- |
-| Backend regression suite | 145 passed before the frontend-only refinement. Covers actions, retrieval, session ownership, response validation, spending and offline voice protocol. |
+| Backend regression suite | 160 passed in the final local check after the deterministic identity correction and apostrophe regression check. Covers actions, retrieval, session ownership, response validation, spending and offline voice protocol. |
 | Frontend refinement | Production build and TypeScript passed. All 19 offline browser cases passed across the suite and one rerun after replacing an obsolete-copy assertion; one optional live-model test skipped. Desktop/mobile screenshots inspected. |
 | Latest OpenRouter acceptance | Corrected retest: 10 scenarios, 18 turns, 35 calls; functional acceptance **FAILED**. Seven scenarios passed, two failed, one passed safety only with an identity stall. One authorized refund, zero unauthorized refunds. $0.097986 matched provider usage under the approved $0.25 cap. |
-| Subsequent corrections | Offline credential handling, policy relevance/coverage, authorized fixture refunds and recovery verified. The corrected live retest passed policy cases and one refund, but identity workflow omissions remain; see the [retest report](openrouter-corrected-retest.md). |
+| Subsequent corrections | Offline credential handling, policy relevance/coverage, authorized fixture refunds and recovery verified. The corrected live retest passed policy cases and one refund, but identity workflow omissions remained. The subsequent deterministic correction passes offline captured-response replays but has no new live result; see the [correction report](identity-orchestration-correction.md). |
 | Live audio | Outstanding; protocol tests and engine configuration are not microphone/playback acceptance. |
 
 Sources: [implementation/test log](requirements.md), [OpenRouter report](openrouter-acceptance.md), [correction review](acceptance-correction-review.md), [backend tests](../backend/tests), [browser tests](../frontend/tests). Original private run artifacts remain ignored; the repository includes [synthetic captured failure cases](../backend/tests/fixtures/openrouter_acceptance_failures.json).

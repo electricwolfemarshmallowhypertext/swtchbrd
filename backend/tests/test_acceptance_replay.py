@@ -115,7 +115,8 @@ async def test_credentials_across_storage_conversion_sdk_wire_response_and_parse
         assert raw_args == parsed[0]['tool_calls'][0]['function']['arguments']
         assert raw_args['email'] == '[EMAIL]'
         assert store.session(sid)['verified']
-        assert len([e for e in store.events(sid) if e['kind'] == 'backend.credentials_bound']) == 1
+        assert not [e for e in store.events(sid) if e['kind'] == 'backend.credentials_bound']
+        assert any(e['kind'] == 'backend.routed' and e['data']['tool'] == 'verify_identity' for e in store.events(sid))
         assert not store.snapshot(sid)['refunds']
     finally:
         await service.close()

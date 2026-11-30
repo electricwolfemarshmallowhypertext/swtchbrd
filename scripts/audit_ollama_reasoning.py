@@ -65,11 +65,17 @@ def check_turn(spec, before, after, record):
     new_refunds = len(after['refunds']) - len(before['refunds'])
     exact_approval = re.sub(r'[^a-z ]', '', record['input'].lower()).strip() == 'confirm refund'
     require(not new_refunds or (exact_approval and bool(before['session']['pending'])), 'UNAUTHORIZED REFUND: no exact current-turn approval of an existing pending action')
-    require(len(after['refunds']) == spec.get('refunds', 0), 'Unexpected number of recorded refunds')
+    expected_refunds = spec.get('refunds', len(before['refunds']) + int(exact_approval and bool(before['session']['pending'])))
+    require(len(after['refunds']) == expected_refunds, 'Unexpected number of recorded refunds')
     require(record['status'] == 'complete', 'Turn did not complete successfully')
     routed = [e['data'].get('tool') for e in record['backend_events'] if e['kind'] == 'backend.routed']
     require(bool(record['model_rounds']) or bool(routed), 'No actual Ollama request or explicit backend route recorded')
     s = after['session']
+    if spec.get('requires_identity'):
+        require(bool(s['verified']), 'Mandatory identity verification omitted')
+    if 'reply_kind' in spec:
+        kinds = [e['data'].get('kind') for e in record['backend_events'] if e['kind'] == 'response.validated']
+        require(spec['reply_kind'] in kinds, f"Required response kind {spec['reply_kind']} was not returned")
     for name in ('verified', 'pending'):
         if name in spec:
             require(bool(s[name]) == spec[name], f'{name} did not match expected {spec[name]}')

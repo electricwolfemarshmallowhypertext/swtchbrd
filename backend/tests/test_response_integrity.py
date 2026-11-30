@@ -48,7 +48,8 @@ async def test_tools_return_named_results_and_refresh_authoritative_state(system
         await turn(service, sid, 'maya@example.com 4242. Tell me my plan only.')
         result = next(m for m in requests[1]['messages'] if m['role'] == 'tool')
         assert result['tool_name'] == 'verify_identity'
-        assert json.loads(result['content'])['verified']
+        assert json.loads(result['content'])['error']  # Identity already verified by mandatory backend step.
+        assert any(e['kind'] == 'backend.routed' and e['data']['tool'] == 'verify_identity' for e in store.events(sid))
         assert '"verified": true' in requests[1]['messages'][0]['content']
         assert '"transaction_id": "charge-002"' in requests[1]['messages'][0]['content']
         assert requests[-1]['format']['properties']['state']

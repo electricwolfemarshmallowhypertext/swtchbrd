@@ -73,7 +73,7 @@ async def test_verified_progress_streams_before_final_model_answer_and_can_be_in
         assert (await anext(stream))['kind'] == 'start'
         chunk = await anext(stream)
         assert chunk['data']['text'] == 'Your account is verified.\n\n'
-        assert store.session(sid)['verified'] and service.client.messages.create.call_count == 1
+        assert store.session(sid)['verified'] and service.client.messages.create.call_count == 0
         await stream.aclose()
         assert store.history(sid)[-1]['status'] == 'interrupted'
         assert 'Invented' not in store.history(sid)[-1]['text']

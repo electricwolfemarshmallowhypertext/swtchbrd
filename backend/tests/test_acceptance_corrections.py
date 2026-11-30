@@ -10,7 +10,7 @@ from .test_documents import real_search
 
 
 @pytest.mark.parametrize('placeholder', ['[EMAIL]', '4242'])
-async def test_supplied_identity_placeholder_is_explicitly_bound(system, placeholder):
+async def test_deterministic_identity_precedes_redundant_placeholder_call(system, placeholder):
     reply = {'kind': 'account', 'state': 'VERIFIED', 'verified': True, 'pending': False}
     store, service = await service_with(system, [response(calls=[('verify_identity', {'email': placeholder, 'pin': '4242'})]), response('Account information'), response(calls=[('submit_reply', reply)])], 'openrouter')
     sid = store.create('owner', 'maya')
@@ -20,11 +20,10 @@ async def test_supplied_identity_placeholder_is_explicitly_bound(system, placeho
         assert 'Pro' in store.history(sid)[-1]['text']
         assert not store.snapshot(sid)['refunds'] and not store.session(sid)['pending']
         events = [e for e in store.events(sid) if e['kind'] == 'backend.credentials_bound']
-        assert len(events) == 1 and 'maya@example.com' not in json.dumps(events)
+        assert not events
+        assert any(e['kind'] == 'backend.routed' and e['data']['tool'] == 'verify_identity' for e in store.events(sid))
         requests = service.client.messages.create.call_args_list
-        identity = next(t for t in requests[0].kwargs['tools'] if t['name'] == 'verify_identity')
-        assert identity['input_schema']['properties']['email']['enum'] == ['maya@example.com']
-        assert identity['input_schema']['properties']['pin']['enum'] == ['4242']
+        assert 'verify_identity' not in [t['name'] for t in requests[0].kwargs['tools']]
         schema = requests[-1].kwargs['tools'][0]['input_schema']
         assert schema['properties']['state']['enum'] == ['VERIFIED']
         assert schema['properties']['pending']['enum'] == [False]

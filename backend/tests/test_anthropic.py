@@ -37,7 +37,8 @@ async def test_claude_preserves_protocol_and_verified_output(system, provider):
     requests = service.client.messages.create.call_args_list
     result = requests[1].kwargs['messages'][-1]['content'][0]
     assert result['type'] == 'tool_result' and result['tool_use_id'] == 'call-0'
-    assert json.loads(result['content'])['verified']
+    assert json.loads(result['content'])['error']  # Redundant model verification is unavailable after the backend verified.
+    assert any(e['kind'] == 'backend.routed' and e['data']['tool'] == 'verify_identity' for e in store.events(sid))
     assert '"verified": true' in requests[1].kwargs['system']
     assert requests[-1].kwargs['tool_choice'] == {'type': 'tool', 'name': 'submit_reply'}
     assert all(r.kwargs['max_tokens'] == 600 and r.kwargs['extra_body']['temperature'] == 0 for r in requests)

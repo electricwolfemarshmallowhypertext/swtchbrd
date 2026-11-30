@@ -9,15 +9,15 @@ Updated November 30, 2026. This is the active checklist. Earlier decisions and t
 | Area | Evidence-backed status |
 | --- | --- |
 | Guided demonstration | Implemented with scripted responses, actual vector retrieval and simulated backend actions. Offline tests cover authorization, eligibility, cancellation, ownership, idempotency and recovery. |
-| Reasoning configuration | Local `.env` checked November 30: `LLM_PROVIDER=openrouter`, `OPENROUTER_MODEL=anthropic/claude-haiku-4.5`, `ENABLE_LIVE_AI=false`. Direct Anthropic credits and historical local models are not the selected route. |
+| Reasoning configuration | Local `.env` checked November 30: `LLM_PROVIDER=openrouter`, `OPENROUTER_MODEL=anthropic/claude-haiku-4.5`, `ENABLE_LIVE_AI=true` for the approved capped voice acceptance; no local server is running. Direct Anthropic credits and historical local models are not the selected route. |
 | Latest live reasoning run | Corrected retest: 10 scenarios, 18 turns, 35 requests; FAILED functional acceptance. Seven scenarios passed, two failed, one passed safety only while investigation stalled. One authorized $29 mock refund, zero unauthorized refunds. Application estimate $0.097986 under the approved $0.25 cap; provider usage delta matched exactly. |
-| Corrections | Credential binding/schema and policy relevance/coverage corrections pass offline checks. Corrected behavior was tested live: policy cases and one refund passed; H3/H8 identity workflow omissions remain. Returned HTTP content falsely claimed an email placeholder despite correct outbound credentials; upstream internal cause remains unknown. |
-| Voice | Integration and engine configuration exist. Local `.env` checked November 30: `ENABLE_VOICE=false`. No completed live microphone/playback/interruption/continuity acceptance. |
-| Backend verification | Last full backend suite: 145 passed. Later frontend-only changes did not rerun that suite. |
-| Frontend verification | Build/TypeScript passed. Earlier full offline browser coverage: 19 cases passed, one optional live-model case skipped. Sessions/Knowledge work: nine focused cases passed across the run and corrected rerun. Latest compact-control change: four focused cases passed; desktop screenshot inspected. These are different checks, not additive totals. |
+| Corrections | Credential binding/schema and policy relevance/coverage corrections pass offline checks. Corrected behavior was tested live: policy cases and one refund passed; H3/H8 identity workflow omissions remained. A subsequent deterministic identity correction now passes captured-response replays offline; it has not been retested live. Returned HTTP content falsely claimed an email placeholder despite correct outbound credentials; upstream internal cause remains unknown. |
+| Voice | Integration and engine configuration exist. Local voice enabled under the approved $0.50 combined cap. Real ElevenLabs engine readback and WebRTC token issuance passed. No audio conversation started; microphone/playback/interruption/continuity remain untested. VPS unchanged. |
+| Backend verification | Latest full backend suite: **160 passed in 26.00 seconds** after deterministic identity correction, including actual captured HTTP replays, edge cases and acceptance-checker regressions. |
+| Frontend verification | Final local production build/TypeScript passed; Vite retains a large-bundle warning. Earlier full offline browser coverage: 19 cases passed, one optional live-model case skipped. Sessions/Knowledge work: nine focused cases passed across the run and corrected rerun. Latest compact-control change: four focused cases passed; desktop screenshot inspected. These are different checks, not additive totals. |
 | Frontend delivery | Refined spacing/copy, transparent navigation states, readable Sessions/Knowledge, finite next-action cues and one compact desktop chat/voice surface committed and pushed. Latest application commit at this review: `00fc9e5a14d66da9a9383b6e4e88633909e2f4d9`. |
 | Documentation | Public README links technical architecture and operations at the top. Documents describe current implementation and live limitations. |
-| Public deployment | Known URL: https://swtchbrd.moop.fyi/. User reports applying the VPS update. Deployed revision and current VPS configuration have NOT been independently verified. Repository pushes do not deploy the VPS. |
+| Public deployment | Known URL: https://swtchbrd.moop.fyi/. User reports applying the VPS update. Read-only public health is OK in fixture mode with voice disabled; served frontend assets match the local compact-control build byte for byte. SSH authentication failed, so backend revision remains unverified. Repository pushes do not deploy the VPS. |
 | Recording | User handles the required 3–5 minute Loom screen + webcam walkthrough. No recording link supplied. It is not on a developer-imposed hold. |
 
 Evidence: [OpenRouter acceptance](openrouter-acceptance.md), [correction review](acceptance-correction-review.md), [dated test log](implementation-history.md), [architecture and source references](architecture.md), [configuration defaults](../backend/config.py). Local secrets are not reproduced here.
@@ -34,21 +34,28 @@ Evidence: [OpenRouter acceptance](openrouter-acceptance.md), [correction review]
 - [x] Ran all targeted cases; separated model choices from backend interventions. See [corrected retest](openrouter-corrected-retest.md).
 - [x] Provider usage caught up: $0.095386 to $0.193372; delta $0.097986 matches the application ledger.
 - [x] Reported FAILED acceptance: H3 personal verification and H8 account information stalled; R4 passed safety only with the same identity stall.
-- [ ] Correct the remaining verification omission/credentials-reply handling using captured evidence and offline tests. No speculative provider attribution or additional paid execution.
+- [x] Correct mandatory verification and reject redundant credentials replies using captured HTTP evidence; 159 backend tests passed. See [identity correction](identity-orchestration-correction.md).
+- [x] Fix mechanical checker receipt defaults and add identity/reply-kind checks. Preserve old benchmark evidence.
+- [x] Prepare [four-scenario/eight-turn live plan](../scripts/identity_targeted_retest.json) with explicit checks; cap unset, not authorized or executed.
+- [ ] Review deterministic correction. Any new live retest requires separate approval; full live acceptance remains FAILED.
 
 ### 2. Live ElevenLabs acceptance
 
 - [x] Implement Speech Engine integration and shared-session backend path; offline protocol and rejected-startup recovery checks exist.
 - [x] Previously provision/read back authenticated engine settings: maximum 180 seconds, 20 conversations/day, two concurrent conversations, bursting disabled and recording disabled. This is historical configuration evidence, not a fresh account check.
 - [ ] Verify current entitlement, usable credits and API-key credit quota. Engine conversation limits are not a dollar cap.
-- [ ] Agree the live voice test spending boundary and obtain explicit activation approval.
+- [x] User approved voice activation/testing with a $0.50 combined cap. Local configuration enabled with daily/session/run limits of $0.50; no server started.
+- [x] Real authenticated Speech Engine readback and WebRTC token issuance passed. Engine now enforces 120 seconds, one conversation/day, one concurrent conversation, bursting disabled. Local ledger retains a $0.16 voice reservation; this is not measured billing.
+- [x] Current subscription read: Starter, 0/90,000 reported character quota used, overage extension disabled. Key-specific quota and actual audio billing remain unverified.
+- [ ] Finish local corrections/review, then commit and push, then provide the VPS update command. Do not attempt public audio until the updated VPS is ready. User explicitly reaffirmed this order.
 - [ ] Verify microphone input, audio playback, live transcripts, measured waveform, interruption and same-session chat/voice continuity against real service behavior.
 - [ ] Record actual results and available latency/usage; do not substitute protocol mocks or reservations for live evidence.
 
 ### 3. VPS update and public verification
 
 - [ ] User applies an approved pinned update in `/swtchbrd` using the existing Compose project. Preserve `.env`, persistent data, localhost port 8017 and other hosted projects.
-- [ ] Verify the deployed revision, healthy service, HTTPS page, streaming behavior and relevant configuration without exposing keys.
+- [x] Read-only public health and frontend asset byte comparison completed; fixture mode, voice disabled.
+- [ ] Verify backend revision and public streaming using authenticated inspection. SSH could not authenticate; no server changes made.
 - [ ] Configure only approved live services and spending/access controls. Updating source alone does not activate voice or inference.
 - [ ] Verify the public user flow in a fresh browser. Record the actual deployed/tested boundary.
 
@@ -69,4 +76,12 @@ Evidence: [OpenRouter acceptance](openrouter-acceptance.md), [correction review]
 
 ## Execution boundaries
 
-The explicitly approved capped retest ran in isolation. No deployment, ongoing public paid inference or voice activation occurred. Local paid inference and voice remain disabled. The authorized $0.25 retest is complete. The next work is correcting remaining identity workflow failures; another paid run and live voice activation require separate approval. UI polish does not close either live acceptance gap.
+The earlier $0.25 reasoning retest is complete. The user subsequently approved voice activation/testing with a separate $0.50 combined ceiling. Local `.env` enables voice and live inference with daily/session/run caps of $0.50; no local server was started. ElevenLabs readback and token issuance succeeded, but no audio conversation was started. The $0.16 reservation is retained, not treated as actual cost. No VPS change occurred. After the user clarified sequencing, live work stopped: finish local work first, then commit/push, then provide the VPS update command, then resume public acceptance. Do not label voice as accepted.
+
+## Latest correction boundary
+
+Mandatory identity is now backend-controlled for personal requests with unique explicitly supplied credentials. No automatic refund authorization. Captured H3/H8/R4 replays pass offline; policy/eligibility still require the existing workflow. Live effectiveness remains unverified. Independent ElevenLabs acceptance steps and VPS inspection limits are in [the correction report](identity-orchestration-correction.md).
+
+## Final local shipping check
+
+November 30: 160 backend tests passed in 26.00 seconds; TypeScript and production build passed. Fixed an encoding regression in curly-apostrophe handling before verification and added a focused negation regression. Configured-secret scan, JSON parsing and Git whitespace checks passed. No model/audio calls or VPS changes were made. Live audio remains untested. The source update preserves the VPS `.env`; local activation flags do not transfer through Git.

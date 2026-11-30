@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from .actions import Actions, TOOLS
 from .fixtures import CUSTOMERS
 from .ollama import Ollama
-from .routing import wants_human, wants_withdrawal, receipt_question, policy_query, refund_confirmation
+from .routing import wants_human, wants_withdrawal, receipt_question, policy_query, refund_confirmation, supplied_identity, personal_account_request, account_information_request
 from .responses import Reply, facts, render_reply
 from .policy_relevance import PolicyRelevanceError, validate_policy_relevance
 
@@ -171,6 +171,15 @@ class Orchestrator:
         message = await self.ollama_round(sid, trace, messages + [{'role': 'system', 'content': instruction}], [], schema)
         try:
             reply = Reply.model_validate_json(message['content'])
+            if reply.kind == 'credentials' and snapshot['session']['verified']:
+                self.store.event(sid, trace, 'response.rejected', {'reason': 'Credentials requested after successful backend verification', 'category': 'identity', 'published': False})
+                question = next((m['text'] for m in reversed(snapshot['messages']) if m['role'] == 'user'), '')
+                kind = 'account' if account_information_request(question) else 'status'
+                current = facts(snapshot)
+                reply = Reply(kind=kind, state=current['state'], verified=True, pending=current['pending'])
+                self.store.event(sid, trace, 'backend.routed', {'tool': 'verified_identity_reply', 'reason': 'Replace rejected credential request with authoritative verified account/status only; no action executed'})
+            if reply.kind == 'credentials' and supplied_identity(snapshot['messages']) and not snapshot['session']['attempts']:
+                raise ValueError('Model requested credentials already supplied without a failed verification')
             answer = render_reply(reply, snapshot)
             if reply.kind == 'policy':
                 question = next(m['text'] for m in reversed(snapshot['messages']) if m['role'] == 'user')
@@ -199,6 +208,17 @@ class Orchestrator:
 
     async def ollama_response(self, sid, trace, confirmed):
         tools = [{'type': 'function', 'function': {'name': name, 'description': description, 'parameters': schema.model_json_schema()}} for name, (schema, description) in TOOLS.items()]
+        history = self.store.history(sid)
+        latest_text = next((m['text'] for m in reversed(history) if m['role'] == 'user'), '')
+        identity = supplied_identity(history)
+        if not self.store.session(sid)['verified'] and personal_account_request(latest_text) and identity:
+            self.store.event(sid, trace, 'backend.routed', {'tool': 'verify_identity', 'reason': 'Mandatory verification for personal account request with unambiguous supplied credentials'})
+            result = await self.invoke(sid, trace, 'verify_identity', identity)
+            if not result.get('verified'):
+                yield 'Identity verification failed. Please check the email and PIN for this demo account.'
+                return
+            self.store.event(sid, trace, 'response.progress', {'tool': 'verify_identity', 'text': 'Your account is verified.\n\n', 'source': 'confirmed backend result'})
+            yield 'Your account is verified.\n\n'
         snapshot = self.store.snapshot(sid)
         state = {key: value for key, value in snapshot['session'].items() if key not in {'evidence', 'fault'}}
         context = {'session': state, 'refunds': snapshot['refunds'], 'tickets': [{'id': ticket['id'], 'reason': ticket['reason']} for ticket in snapshot['tickets']]}
@@ -209,7 +229,7 @@ class Orchestrator:
         messages = [{'role': 'system', 'content': SYSTEM + '\nUse tools in dependency order. Never assume a result from a tool you have not called. Ask for missing credentials.\nA request for an existing refund reference, receipt, amount, or status is NOT a policy question. Answer it directly from refunds in the authoritative context. Do not call retrieve_policy, verify_identity, check_eligibility, or execute_refund for that follow-up. Completed refunds are already verified facts.\nAuthoritative context: ' + json.dumps(context)}]
         messages.extend({'role': item['role'], 'content': item['text'] + (' [response interrupted]' if item['status'] == 'interrupted' else '')} for item in snapshot['messages'][-16:] if item['text'])
         supplied = '\n'.join(item['text'] for item in snapshot['messages'] if item['role'] == 'user')
-        credentials_supplied = bool(re.search(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', supplied) and re.search(r'\b\d{4}\b', supplied))
+        credentials_supplied = bool(supplied_identity(snapshot['messages'])) and personal_account_request(latest_text)
         base_prompt = messages[0]['content'].split('\nAuthoritative context:')[0]
         if receipt_only:
             yield await self.grounded_reply(sid, trace, messages)

@@ -32,3 +32,35 @@ def policy_query(text: str) -> str:
     text = re.sub(r'\b(?:extra|repeated|double|duplicate)\s+(?:membership\s+)?(?:debit|payment|charge)s?\b', 'duplicate subscription charge refund', text, flags=re.I)
     text = re.sub(r'\bdebits?\b', 'subscription charge', text, flags=re.I)
     return ' '.join(text.split()).strip(' ;,.') or 'subscription support policy'
+
+
+EMAIL_PATTERN = r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}'
+
+
+def supplied_identity(history: list[dict]) -> dict | None:
+    """Only one explicitly supplied address/PIN pair; never select among conflicts."""
+    text = '\n'.join(m.get('text', '') for m in history if m['role'] == 'user')
+    emails = set(re.findall(EMAIL_PATTERN, text.lower()))
+    pins = set(re.findall(r'\b\d{4}\b', text))
+    if len(emails) == len(pins) == 1:
+        return {'email': next(iter(emails)), 'pin': next(iter(pins))}
+    return None
+
+
+def personal_account_request(text: str) -> bool:
+    """Conservative routing for this demo; general policy questions need no identity."""
+    text = re.sub(EMAIL_PATTERN, '', text.lower())
+    text = re.sub(r'\b\d{4}\b', '', text)
+    if re.search(r'\b(?:my|our)\s+(?:\w+\s+){0,2}(?:account|plan|subscription|billing|charge|payment|refund|renewal|contract)|\bmine\b|\bi (?:was charged|paid|have been charged)\b', text):
+        return True
+    if re.search(r'\b(?:policy|policies|general|someone|hypothetical|compare|comparison)\b', text):
+        return False
+    if re.search(r'\b(?:investigate|check)\b.{0,50}\b(?:account|billing|debit|charge|payment|subscription)\b|\brefund (?:please|me)\b', text):
+        return True
+    # Credential-only replies are an explicit verification step, not a policy request.
+    remaining = re.sub(r'\b(?:email|pin|code|credentials|verify|identity|is|my|and)\b', '', text)
+    return not re.search(r'\w', remaining)
+
+
+def account_information_request(text: str) -> bool:
+    return bool(re.search(r'\b(?:my|our)\s+(?:plan|billing interval|subscription tier|contract status)\b', text, re.I))
