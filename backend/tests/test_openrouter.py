@@ -41,6 +41,7 @@ async def test_actual_sdk_wire_auth_tool_correlation_and_usage(system, monkeypat
         assert seen[-1]['temperature'] == 0
         assert seen[-1]['max_tokens'] == 600
         if len(seen) == 1:
+            assert seen[-1]['messages'][0]['content'][0]['text'] == 'Verify maya@example.com 4242'
             content = [{'type': 'tool_use', 'id': 'call-identity', 'name': 'verify_identity', 'input': {'email': 'maya@example.com', 'pin': '4242'}}]
         else:
             assert seen[-1]['messages'][-1]['content'][0]['tool_use_id'] == 'call-identity'

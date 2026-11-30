@@ -31,3 +31,14 @@ Generic mechanical checks on held-out cases do not establish semantic success. T
 Ignored local evidence: `data/validation/openrouter-acceptance-20261130/report.json`, frozen `cases.json`, SQLite event/spending records, and `data/validation/openrouter_acceptance_runner.py`. The runner reuses the existing audit and check functions. Provider key usage was read separately and saved in the report; the final provider reading matched the application estimate (earlier readings lagged).
 
 Next: trace credential substitution without exposing secrets; fix the confirmed relevance false rejection and incomplete multi-category coverage; rerun affected cases under a separately approved spending boundary. Do not enable the public paid demo or voice on the strength of this failed run. No model comparison or speculative prompt tuning was performed.
+
+
+## Offline corrections after the failed run
+
+Identity tool schemas now enumerate only credentials supplied in user messages. A model-selected `[EMAIL]` placeholder, or the selected PIN mistakenly used as an email, is bound only when exactly one explicit email exists and that PIN was supplied. This is recorded as `backend.credentials_bound` without credential values. Actual addresses are never replaced; ambiguity, missing credentials, wrong PINs and cross-account identity still fail. The model selects the tool; the backend controls binding and verification. The SDK wire regression confirms that application message conversion preserves the synthetic email. The external origin of substitution remains unproven.
+
+Structured reply schemas constrain state, verified and pending to backend values. Existing validation still rejects mismatches and invented results; no successful response is substituted for a rejected candidate.
+
+Original-versus-duplicate questions no longer require an irrelevant monthly keyword. Original-charge retention must be covered. Full category comparisons must include duplicate/monthly windows, annual review and requested approval information. Annual comparisons must distinguish non-duplicate review. Comparison retrieval requests up to eight actual vector results instead of three; ordinary queries retain three. Provenance and retrieval thresholds remain intact. The obsolete Ollama context gate now applies only to Ollama; cloud requests retain the existing adapter context bound and spending reservations.
+
+Offline regressions exercise placeholder recovery through pending approval, authorized mock execution, actual pending cancellation plus handoff, and stale/repeated confirmation rejection. These use mocked model responses and do not establish live reasoning reliability. No further paid calls, saved enable-flag changes or deployment occurred. Live retesting requires a newly approved cap.

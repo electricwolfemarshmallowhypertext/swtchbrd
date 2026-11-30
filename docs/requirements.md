@@ -186,3 +186,12 @@ The current change is frontend onboarding and deployment/documentation alignment
 - [x] Recorded actual retrieval, model tool choices, backend interventions and usage; zero unauthorized refunds.
 - [ ] Functional acceptance FAILED: identity argument substitution blocked refunds; policy relevance had a false rejection and incomplete coverage. No completed refund in this run. See [acceptance report](openrouter-acceptance.md).
 - [ ] Diagnose credential substitution, correct relevance/coverage defects, and obtain approval before another paid acceptance run.
+
+## November 30: acceptance corrections (offline)
+
+- [x] Corrected duplicate-versus-original relevance false rejection; added full-category and annual-review coverage checks.
+- [x] Expanded actual vector retrieval for comparisons; verified all three synthetic policy categories are returned.
+- [x] Added constrained credential choices and explicit safe placeholder binding, plus current-state response schema constraints. Unsupported model claims remain rejected.
+- [x] Offline action regressions prove explicit approval is required, pending cancellation creates a handoff, and stale/repeated confirmations issue no extra refund.
+- [x] Complete backend regression suite: 131 passed. No frontend code changed; no additional paid calls.
+- [ ] Upstream placeholder origin remains unproven; live effectiveness remains untested. Do not mark live acceptance passed. Obtain a new cap before another paid run.

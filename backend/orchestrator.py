@@ -69,6 +69,12 @@ class Orchestrator:
         if name == 'verify_identity':
             supplied = '\n'.join(message['text'] for message in self.store.history(sid) if message['role'] == 'user')
             email, pin = str(args.get('email', '')), str(args.get('pin', ''))
+            emails = set(re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', supplied.lower()))
+            # Only repair a non-address placeholder when there is one explicit address
+            # and the model-selected PIN was actually supplied. Never replace a real address.
+            if email in {'[EMAIL]', '[email]', pin} and len(emails) == 1 and re.search(r'\b' + re.escape(pin) + r'\b', supplied):
+                args['email'] = email = next(iter(emails))
+                self.store.event(sid, trace, 'backend.credentials_bound', {'tool': name, 'reason': 'Model placeholder bound to the sole user-supplied email; supplied PIN retained'})
             if not email or not pin or email.lower() not in supplied.lower() or not re.search(r'\b' + re.escape(pin) + r'\b', supplied):
                 result = {'error': 'Ask the customer to provide their demo email and PIN; do not infer credentials'}
                 self.store.event(sid, trace, 'tool.failed', {'tool': name, 'result': result, 'latency_ms': round((time.perf_counter() - started) * 1000, 1)})
@@ -159,7 +165,10 @@ class Orchestrator:
     async def grounded_reply(self, sid, trace, messages, policy_reviewed=False):
         snapshot = self.store.snapshot(sid)
         instruction = 'Select a response using this JSON schema. State, verified, pending, amounts and receipt must exactly match authoritative facts. No invented outcomes. Use policy only with exact quotations from retrieved chunks (chunk_id and text). Use credentials for missing/incorrect credentials, clarify for an unclear issue, account for plan information, status for recorded action state. No arbitrary prose. Facts: ' + json.dumps(facts(snapshot)) + '\nSchema: ' + json.dumps(Reply.model_json_schema())
-        message = await self.ollama_round(sid, trace, messages + [{'role': 'system', 'content': instruction}], [], Reply.model_json_schema())
+        schema = Reply.model_json_schema()
+        for field in ('state', 'verified', 'pending'):
+            schema['properties'][field]['enum'] = [facts(snapshot)[field]]
+        message = await self.ollama_round(sid, trace, messages + [{'role': 'system', 'content': instruction}], [], schema)
         try:
             reply = Reply.model_validate_json(message['content'])
             answer = render_reply(reply, snapshot)
@@ -218,7 +227,12 @@ class Orchestrator:
                 if confirmed:
                     allowed.add('execute_refund')
             available = [tool for tool in tools if tool['function']['name'] in allowed]
-            if len(json.dumps([messages, available], ensure_ascii=False).encode()) + 1624 > self.settings.ollama_num_ctx:
+            for tool in available:
+                if tool['function']['name'] == 'verify_identity':
+                    properties = tool['function']['parameters']['properties']
+                    properties['email']['enum'] = sorted(set(re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', supplied)))
+                    properties['pin']['enum'] = sorted(set(re.findall(r'\b\d{4}\b', supplied)))
+            if self.ollama and len(json.dumps([messages, available], ensure_ascii=False).encode()) + 1624 > self.settings.ollama_num_ctx:
                 raise ValueError('Local model context limit reached; start a new session')
             message = await self.ollama_round(sid, trace, messages, available)
             calls = message.get('tool_calls', [])

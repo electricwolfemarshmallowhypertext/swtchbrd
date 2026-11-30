@@ -1,3 +1,5 @@
+import re
+
 from uuid import NAMESPACE_DNS, uuid5
 
 from fastembed import TextEmbedding
@@ -59,7 +61,9 @@ class PolicySearch:
 
     def search(self, question: str) -> dict:
         vector = next(self.encoder.query_embed(question)).tolist()
-        points = self.client.query_points(self.collection, query=vector, limit=3).points
+        # Comparisons need coverage across categories, not only the nearest three chunks.
+        comparison = bool(re.search(r'\b(compare|comparison|all|three|3)\b|treated the same|how would.+differ', question, re.I))
+        points = self.client.query_points(self.collection, query=vector, limit=8 if comparison else 3).points
         evidence = []
         for point in points:
             payload = point.payload
