@@ -8,12 +8,14 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from anyio import CancelScope
 
 from .config import ROOT, Settings, settings
 from .fixtures import CUSTOMERS
 from .orchestrator import Orchestrator
 from .rag import PolicySearch
-from .store import Store
+from .store import Store, StoreBusy, RequestConflict
+from .concurrency import EventSlots
 from .voice import Voice
 from .rate_limit import RateLimiter
 
@@ -32,6 +34,19 @@ class Fault(BaseModel):
     fault: Literal['retrieval', 'refund_after_commit']
 
 
+class ManagedStream(StreamingResponse):
+    def __init__(self, *args, cleanup, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cleanup = cleanup
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with CancelScope(shield=True):
+                await self.cleanup()
+
+
 def create_app(config: Settings = settings, search=None):
     @asynccontextmanager
     async def lifespan(app):
@@ -46,6 +61,15 @@ def create_app(config: Settings = settings, search=None):
 
     app = FastAPI(title='swtchbrd', lifespan=lifespan)
     app.state.rate_limiter = RateLimiter(config.rate_window_seconds, config.rate_max_keys)
+    app.state.event_slots = EventSlots(config.event_stream_limit, config.event_streams_per_owner)
+
+    @app.exception_handler(StoreBusy)
+    async def busy(request, exc):
+        return JSONResponse({'detail': str(exc)}, status_code=503, headers={'Retry-After': '1'})
+
+    @app.exception_handler(RequestConflict)
+    async def conflict(request, exc):
+        return JSONResponse({'detail': str(exc)}, status_code=409)
 
     @app.middleware('http')
     async def protect(request: Request, call_next):
@@ -68,10 +92,10 @@ def create_app(config: Settings = settings, search=None):
             response.headers['Cache-Control'] = 'no-store'
         return response
 
-    def own(request, sid):
+    async def own(request, sid):
         owner = request.cookies.get('swtchbrd_owner', '')
         try:
-            session = app.state.store.session(sid)
+            session = (await app.state.store.acall(app.state.store.session, sid))
         except KeyError as exc:
             raise HTTPException(404, 'Session not found') from exc
         if not owner or not secrets.compare_digest(session['owner'], Store.owner_hash(owner)):
@@ -99,54 +123,74 @@ def create_app(config: Settings = settings, search=None):
         if config.demo_access_code and not secrets.compare_digest(body.access_code, config.demo_access_code):
             raise HTTPException(403, 'Demo access code required')
         owner = request.cookies.get('swtchbrd_owner') or secrets.token_urlsafe(32)
-        sid = app.state.store.create(owner, body.scenario)
+        sid = (await app.state.store.acall(app.state.store.create, owner, body.scenario))
         response.set_cookie('swtchbrd_owner', owner, httponly=True, samesite='strict', secure=config.secure_cookie, max_age=60*60*24*7)
-        return app.state.store.snapshot(sid)
+        return (await app.state.store.acall(app.state.store.snapshot, sid))
 
     @app.get('/api/sessions/{sid}')
     async def snapshot(sid: str, request: Request):
-        own(request, sid)
-        return app.state.store.snapshot(sid)
+        await own(request, sid)
+        return (await app.state.store.acall(app.state.store.snapshot, sid))
 
     @app.post('/api/sessions/{sid}/chat')
     async def chat(sid: str, body: Turn, request: Request):
-        own(request, sid)
+        await own(request, sid)
         if not body.text.strip():
             raise HTTPException(422, 'Message cannot be blank')
+        turn = app.state.orchestrator.turn(sid, body.text.strip(), body.request_id, 'chat')
+        try:
+            first = await anext(turn)
+            if first['kind'] == 'error' and first['data'].get('retryable'):
+                await turn.aclose()
+                raise StoreBusy(first['data']['message'])
+        except BaseException:
+            with CancelScope(shield=True):
+                await turn.aclose()
+            raise
         async def stream():
-            async with aclosing(app.state.orchestrator.turn(sid, body.text.strip(), body.request_id, 'chat')) as turn:
+            yield json.dumps(first) + '\n'
+            async with aclosing(turn):
                 async for event in turn:
                     yield json.dumps(event) + '\n'
-        return StreamingResponse(stream(), media_type='application/x-ndjson', headers={'X-Accel-Buffering': 'no'})
+        return ManagedStream(stream(), cleanup=turn.aclose, media_type='application/x-ndjson', headers={'X-Accel-Buffering': 'no'})
 
     @app.get('/api/sessions/{sid}/events')
     async def events(sid: str, request: Request, after: int = 0):
-        own(request, sid)
+        session = await own(request, sid)
         try:
             cursor = max(after, int(request.headers.get('last-event-id', '0')))
         except ValueError:
             raise HTTPException(400, 'Invalid event cursor')
+        owner = session['owner']
+        denied = app.state.event_slots.acquire(owner)
+        if denied:
+            raise HTTPException(denied, 'Event connection limit reached. Retry shortly.', headers={'Retry-After': '1'})
         async def stream():
             nonlocal cursor
-            while not await request.is_disconnected():
-                events = app.state.store.events(sid, cursor)
-                for event in events:
-                    cursor = event['id']
-                    yield f"id: {cursor}\ndata: {json.dumps(event)}\n\n"
-                if not events:
-                    yield ': heartbeat\n\n'
-                await asyncio.sleep(0.3)
-        return StreamingResponse(stream(), media_type='text/event-stream', headers={'X-Accel-Buffering': 'no'})
+            try:
+                while not await request.is_disconnected():
+                    events = (await app.state.store.acall(app.state.store.events, sid, cursor))
+                    for event in events:
+                        cursor = event['id']
+                        yield f"id: {cursor}\ndata: {json.dumps(event)}\n\n"
+                    if not events:
+                        yield ': heartbeat\n\n'
+                    await asyncio.sleep(0.3)
+            except StoreBusy:
+                yield 'event: error\ndata: {"message":"Database busy; reconnect shortly","retryable":true}\n\n'
+        async def release():
+            app.state.event_slots.release(owner)
+        return ManagedStream(stream(), cleanup=release, media_type='text/event-stream', headers={'X-Accel-Buffering': 'no'})
 
     @app.post('/api/sessions/{sid}/fault')
     async def fault(sid: str, body: Fault, request: Request):
-        own(request, sid)
-        app.state.store.update(sid, fault=body.fault)
+        await own(request, sid)
+        (await app.state.store.acall(app.state.store.update, sid, fault=body.fault))
         return {'armed': body.fault}
 
     @app.post('/api/sessions/{sid}/voice/token')
     async def token(sid: str, request: Request):
-        own(request, sid)
+        await own(request, sid)
         return await app.state.voice.token(sid)
 
     @app.websocket('/ws/elevenlabs')

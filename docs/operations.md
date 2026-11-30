@@ -4,7 +4,7 @@
 
 ## Local guided mode
 
-Follow the [README installation commands](../README.md#run-locally). Python 3.12 and Node 24 match the container build. The embedding download needs network access; guided chat itself needs no paid provider.
+Follow the [README installation commands](../README.md#local-development-and-testing). Python 3.12 and Node 24 match the container build. The embedding download needs network access; guided chat itself needs no paid provider.
 
 No `.env` is required for defaults. If you create one from [.env.example](../.env.example), do not overwrite an existing file. Keep `ENABLE_LIVE_AI=false` and `ENABLE_VOICE=false` for offline/guided verification. Environment variables can override the file. Never commit credentials.
 
@@ -13,6 +13,8 @@ For frontend development, run `npm run dev` inside `frontend` with the backend r
 ```bash
 docker compose -p swtchbrd up -d --build --wait --wait-timeout 300
 ```
+
+Docker base images are pinned by digest; runtime Python versions are locked in [requirements-linux.lock.txt](../requirements-linux.lock.txt). The Windows development lock remains separate. Python wheel hashes are not pinned.
 
 The application is bound to localhost port 8017. The initial embedding setup can require a download. Configuration and resource limits are defined in [compose.yaml](../compose.yaml), not in a separate database container.
 
@@ -29,6 +31,7 @@ The application is bound to localhost port 8017. The initial embedding setup can
 | `DAILY_BUDGET_USD`, `SESSION_BUDGET_USD`, `RUN_BUDGET_USD` | Transactional spending limits; run cap is optional and spans dates in the selected data directory. |
 | `INPUT_USD_PER_MILLION`, `OUTPUT_USD_PER_MILLION`, `VOICE_USD_PER_MINUTE` | Configured estimate rates, not current pricing guarantees. |
 | `VOICE_MAX_SECONDS`, `VOICE_DAILY_LIMIT`, `VOICE_CONCURRENCY_LIMIT` | Session and engine bounds; conversation counts are not monetary caps. |
+| `EVENT_STREAM_LIMIT`, `EVENT_STREAMS_PER_OWNER` | Active SSE connections per worker (256 total, 4 per owned browser by default); disconnects release slots. |
 | `RATE_*`, `MAX_TURNS`, `DATA_DIR` | Request limits, session-turn bound and persistent storage location. |
 
 Exact defaults and validation ranges: [config.py](../backend/config.py). Retained direct Anthropic/Ollama settings support historical paths; they are not the preferred setup.

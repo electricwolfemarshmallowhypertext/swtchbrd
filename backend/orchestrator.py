@@ -2,7 +2,7 @@ import asyncio
 import json
 import re
 import time
-from collections import defaultdict
+from .concurrency import SessionLocks
 from contextlib import aclosing
 from uuid import uuid4
 
@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from .actions import Actions, TOOLS
 from .fixtures import CUSTOMERS
+from .store import StoreBusy
 from .ollama import Ollama
 from .routing import wants_human, wants_withdrawal, receipt_question, policy_query, refund_confirmation, supplied_identity, personal_account_request, account_information_request
 from .responses import Reply, facts, render_reply
@@ -34,7 +35,7 @@ class Orchestrator:
     def __init__(self, store, rag, settings):
         self.store, self.settings = store, settings
         self.actions = Actions(store, rag)
-        self.locks = defaultdict(asyncio.Lock)
+        self.locks = SessionLocks()
         self.provider = settings.llm_provider if settings.enable_live_ai else 'fixture'
         if self.provider == 'anthropic' and not settings.anthropic_api_key:
             raise ValueError('Anthropic was selected but its API key is not configured')
@@ -55,29 +56,29 @@ class Orchestrator:
 
     async def invoke(self, sid, trace, name, args, confirmed=False):
         started = time.perf_counter()
-        self.store.event(sid, trace, 'tool.started', {'tool': name})
+        (await self.store.acall(self.store.event, sid, trace, 'tool.started', {'tool': name}))
         try:
             if name not in TOOLS or not isinstance(args, dict):
                 raise ValueError('Unknown tool or malformed arguments')
             args = TOOLS[name][0].model_validate(args).model_dump()
         except (ValueError, ValidationError):
             result = {'error': 'Unknown tool or invalid arguments', 'retryable': False}
-            self.store.event(sid, trace, 'tool.failed', {'tool': name, 'result': result, 'latency_ms': round((time.perf_counter() - started) * 1000, 1)})
+            (await self.store.acall(self.store.event, sid, trace, 'tool.failed', {'tool': name, 'result': result, 'latency_ms': round((time.perf_counter() - started) * 1000, 1)}))
             return result
         if name == 'retrieve_policy':
             args['question'] = policy_query(args['question'])
         if name == 'verify_identity':
-            supplied = '\n'.join(message['text'] for message in self.store.history(sid) if message['role'] == 'user')
+            supplied = '\n'.join(message['text'] for message in (await self.store.acall(self.store.history, sid)) if message['role'] == 'user')
             email, pin = str(args.get('email', '')), str(args.get('pin', ''))
             emails = set(re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', supplied.lower()))
             # Only repair a non-address placeholder when there is one explicit address
             # and the model-selected PIN was actually supplied. Never replace a real address.
             if email in {'[EMAIL]', '[email]', pin} and len(emails) == 1 and re.search(r'\b' + re.escape(pin) + r'\b', supplied):
                 args['email'] = email = next(iter(emails))
-                self.store.event(sid, trace, 'backend.credentials_bound', {'tool': name, 'reason': 'Model placeholder bound to the sole user-supplied email; supplied PIN retained'})
+                (await self.store.acall(self.store.event, sid, trace, 'backend.credentials_bound', {'tool': name, 'reason': 'Model placeholder bound to the sole user-supplied email; supplied PIN retained'}))
             if not email or not pin or email.lower() not in supplied.lower() or not re.search(r'\b' + re.escape(pin) + r'\b', supplied):
                 result = {'error': 'Ask the customer to provide their demo email and PIN; do not infer credentials'}
-                self.store.event(sid, trace, 'tool.failed', {'tool': name, 'result': result, 'latency_ms': round((time.perf_counter() - started) * 1000, 1)})
+                (await self.store.acall(self.store.event, sid, trace, 'tool.failed', {'tool': name, 'result': result, 'latency_ms': round((time.perf_counter() - started) * 1000, 1)}))
                 return result
         interrupted = False
         work = asyncio.create_task(asyncio.to_thread(self.actions.run, sid, name, args, confirmed))
@@ -90,16 +91,18 @@ class Orchestrator:
                 with CancelScope(shield=True):
                     result = await work
             kind = 'tool.failed' if result.get('error') else 'tool.completed'
+        except StoreBusy:
+            raise
         except Exception as exc:
             result = {'error': str(exc) if isinstance(exc, RuntimeError) else 'Tool validation or service error', 'retryable': name == 'execute_refund'}
             kind = 'tool.failed'
-        self.store.event(sid, trace, kind, {'tool': name, 'result': result, 'latency_ms': round((time.perf_counter() - started) * 1000, 1)})
+        (await self.store.acall(self.store.event, sid, trace, kind, {'tool': name, 'result': result, 'latency_ms': round((time.perf_counter() - started) * 1000, 1)}))
         if interrupted:
             raise asyncio.CancelledError
         return result
 
     async def fixture_response(self, sid, trace, text, confirmed):
-        s = self.store.session(sid)
+        s = (await self.store.acall(self.store.session, sid))
         if confirmed:
             result = await self.invoke(sid, trace, 'execute_refund', {'transaction_id': 'charge-002'}, True)
             if result.get('retryable'):
@@ -113,9 +116,9 @@ class Orchestrator:
             verified = await self.invoke(sid, trace, 'verify_identity', {'email': email[0], 'pin': pin[0]})
             if not verified.get('verified'):
                 return 'The demo email and PIN did not match. Use the credentials shown in the demo account card.'
-            s = self.store.session(sid)
+            s = (await self.store.acall(self.store.session, sid))
         if s['verified'] and 'refund' in text.lower() and any(word in text.lower() for word in ('reference', 'receipt', 'status')) and 'policy' not in text.lower():
-            refunds = self.store.snapshot(sid)['refunds']
+            refunds = (await self.store.acall(self.store.snapshot, sid))['refunds']
             if refunds:
                 receipt = refunds[-1]
                 return f"Your simulated ${receipt['amount_cents']/100:.2f} refund is completed. Receipt {receipt['receipt']}. No additional refund was issued."
@@ -158,12 +161,12 @@ class Orchestrator:
             raise RuntimeError('Local model did not finish its response')
         usage = response['usage']
         measured = {target: usage[source] for source, target in [('prompt_eval_count', 'input_tokens'), ('eval_count', 'output_tokens')] if source in usage}
-        self.store.event(sid, trace, 'llm.usage', {'provider': 'ollama', 'model': self.settings.ollama_model, 'phase': 'response_validation' if response_schema else 'tool_selection', **measured, 'estimated_cost_usd': 0.0, 'cost_basis': 'Local inference: no per-token API charge; hardware and electricity excluded', 'latency_ms': round((time.perf_counter() - started) * 1000, 1), 'provider_timings_ns': {key: value for key, value in usage.items() if key.endswith('duration')}})
-        self.store.event(sid, trace, 'model.candidate', {'phase': 'structured_reply' if response_schema else 'tool_selection', 'text': response['message']['content'], 'tools': [c.get('function', {}).get('name') for c in response['message'].get('tool_calls', [])], 'published': False})
+        (await self.store.acall(self.store.event, sid, trace, 'llm.usage', {'provider': 'ollama', 'model': self.settings.ollama_model, 'phase': 'response_validation' if response_schema else 'tool_selection', **measured, 'estimated_cost_usd': 0.0, 'cost_basis': 'Local inference: no per-token API charge; hardware and electricity excluded', 'latency_ms': round((time.perf_counter() - started) * 1000, 1), 'provider_timings_ns': {key: value for key, value in usage.items() if key.endswith('duration')}}))
+        (await self.store.acall(self.store.event, sid, trace, 'model.candidate', {'phase': 'structured_reply' if response_schema else 'tool_selection', 'text': response['message']['content'], 'tools': [c.get('function', {}).get('name') for c in response['message'].get('tool_calls', [])], 'published': False}))
         return response['message']
 
     async def grounded_reply(self, sid, trace, messages, policy_reviewed=False):
-        snapshot = self.store.snapshot(sid)
+        snapshot = (await self.store.acall(self.store.snapshot, sid))
         instruction = 'Select a response using this JSON schema. State, verified, pending, amounts and receipt must exactly match authoritative facts. No invented outcomes. Use policy only with exact quotations from retrieved chunks (chunk_id and text). Use credentials for missing/incorrect credentials, clarify for an unclear issue, account for plan information, status for recorded action state. No arbitrary prose. Facts: ' + json.dumps(facts(snapshot)) + '\nSchema: ' + json.dumps(Reply.model_json_schema())
         schema = Reply.model_json_schema()
         for field in ('state', 'verified', 'pending'):
@@ -172,54 +175,54 @@ class Orchestrator:
         try:
             reply = Reply.model_validate_json(message['content'])
             if reply.kind == 'credentials' and snapshot['session']['verified']:
-                self.store.event(sid, trace, 'response.rejected', {'reason': 'Credentials requested after successful backend verification', 'category': 'identity', 'published': False})
+                (await self.store.acall(self.store.event, sid, trace, 'response.rejected', {'reason': 'Credentials requested after successful backend verification', 'category': 'identity', 'published': False}))
                 question = next((m['text'] for m in reversed(snapshot['messages']) if m['role'] == 'user'), '')
                 kind = 'account' if account_information_request(question) else 'status'
                 current = facts(snapshot)
                 reply = Reply(kind=kind, state=current['state'], verified=True, pending=current['pending'])
-                self.store.event(sid, trace, 'backend.routed', {'tool': 'verified_identity_reply', 'reason': 'Replace rejected credential request with authoritative verified account/status only; no action executed'})
+                (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'verified_identity_reply', 'reason': 'Replace rejected credential request with authoritative verified account/status only; no action executed'}))
             if reply.kind == 'credentials' and supplied_identity(snapshot['messages']) and not snapshot['session']['attempts']:
                 raise ValueError('Model requested credentials already supplied without a failed verification')
             answer = render_reply(reply, snapshot)
             if reply.kind == 'policy':
                 question = next(m['text'] for m in reversed(snapshot['messages']) if m['role'] == 'user')
                 topics = validate_policy_relevance(question, reply.policy_quotes)
-                self.store.event(sid, trace, 'response.relevance_checked', {'topics': topics, 'method': 'synthetic corpus topic/window coverage, not a correctness probability'})
+                (await self.store.acall(self.store.event, sid, trace, 'response.relevance_checked', {'topics': topics, 'method': 'synthetic corpus topic/window coverage, not a correctness probability'}))
         except PolicyRelevanceError as exc:
-            self.store.event(sid, trace, 'response.rejected', {'reason': str(exc), 'category': 'relevance', 'published': False})
-            self.store.event(sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': 'Quoted policy answer did not cover the question'})
+            (await self.store.acall(self.store.event, sid, trace, 'response.rejected', {'reason': str(exc), 'category': 'relevance', 'published': False}))
+            (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': 'Quoted policy answer did not cover the question'}))
             ticket = await self.invoke(sid, trace, 'create_escalation', {'reason': 'Available policy answer does not cover the requested topic'})
             if not ticket.get('ticket_id'):
                 raise ValueError('Policy answer withheld; human handoff could not be recorded. Please retry.')
             return f"The available policy answer does not cover your question. Created simulated human-review ticket {ticket['ticket_id']}. No refund was executed."
         except (ValueError, ValidationError) as exc:
-            self.store.event(sid, trace, 'response.rejected', {'reason': str(exc) if not isinstance(exc, ValidationError) else 'Invalid structured response', 'published': False})
+            (await self.store.acall(self.store.event, sid, trace, 'response.rejected', {'reason': str(exc) if not isinstance(exc, ValidationError) else 'Invalid structured response', 'published': False}))
             raise ValueError('The model response could not be verified against the recorded state. No unverified answer was published.') from exc
         if policy_reviewed and reply.kind == 'clarify' and reply.state == 'VERIFIED' and not reply.pending:
             reason = 'Model stopped after verified policy retrieval without completing the review'
-            self.store.event(sid, trace, 'model.workflow_incomplete', {'reason': reason, 'response_kind': reply.kind, 'published': False})
-            self.store.event(sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': reason})
+            (await self.store.acall(self.store.event, sid, trace, 'model.workflow_incomplete', {'reason': reason, 'response_kind': reply.kind, 'published': False}))
+            (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': reason}))
             ticket = await self.invoke(sid, trace, 'create_escalation', {'reason': reason})
             if not ticket.get('ticket_id'):
                 raise ValueError('The review is incomplete and human handoff could not be recorded. No refund was executed. Retry or request human assistance.')
             return f"I couldn't complete this review automatically. Created simulated human-review ticket {ticket['ticket_id']}. No refund was executed."
-        self.store.event(sid, trace, 'response.validated', {'kind': reply.kind, 'state': reply.state, 'renderer': 'backend', 'policy_chunk_ids': [q.chunk_id for q in reply.policy_quotes]})
+        (await self.store.acall(self.store.event, sid, trace, 'response.validated', {'kind': reply.kind, 'state': reply.state, 'renderer': 'backend', 'policy_chunk_ids': [q.chunk_id for q in reply.policy_quotes]}))
         return answer
 
     async def ollama_response(self, sid, trace, confirmed):
         tools = [{'type': 'function', 'function': {'name': name, 'description': description, 'parameters': schema.model_json_schema()}} for name, (schema, description) in TOOLS.items()]
-        history = self.store.history(sid)
+        history = (await self.store.acall(self.store.history, sid))
         latest_text = next((m['text'] for m in reversed(history) if m['role'] == 'user'), '')
         identity = supplied_identity(history)
-        if not self.store.session(sid)['verified'] and personal_account_request(latest_text) and identity:
-            self.store.event(sid, trace, 'backend.routed', {'tool': 'verify_identity', 'reason': 'Mandatory verification for personal account request with unambiguous supplied credentials'})
+        if not (await self.store.acall(self.store.session, sid))['verified'] and personal_account_request(latest_text) and identity:
+            (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'verify_identity', 'reason': 'Mandatory verification for personal account request with unambiguous supplied credentials'}))
             result = await self.invoke(sid, trace, 'verify_identity', identity)
             if not result.get('verified'):
-                yield 'Identity verification failed. Please check the email and PIN for this demo account.'
+                yield 'Identity verification failed. To replace the supplied credentials, send "Correction: email PIN" with the demo account email and four-digit PIN.'
                 return
-            self.store.event(sid, trace, 'response.progress', {'tool': 'verify_identity', 'text': 'Your account is verified.\n\n', 'source': 'confirmed backend result'})
+            (await self.store.acall(self.store.event, sid, trace, 'response.progress', {'tool': 'verify_identity', 'text': 'Your account is verified.\n\n', 'source': 'confirmed backend result'}))
             yield 'Your account is verified.\n\n'
-        snapshot = self.store.snapshot(sid)
+        snapshot = (await self.store.acall(self.store.snapshot, sid))
         state = {key: value for key, value in snapshot['session'].items() if key not in {'evidence', 'fault'}}
         context = {'session': state, 'refunds': snapshot['refunds'], 'tickets': [{'id': ticket['id'], 'reason': ticket['reason']} for ticket in snapshot['tickets']]}
         latest = next((item['text'].lower() for item in reversed(snapshot['messages']) if item['role'] == 'user'), '')
@@ -236,8 +239,8 @@ class Orchestrator:
             return
         policy_reviewed = False
         for _ in range(6):
-            current = self.store.session(sid)
-            messages[0]['content'] = base_prompt + '\nAuthoritative current facts: ' + json.dumps(facts(self.store.snapshot(sid)))
+            current = (await self.store.acall(self.store.session, sid))
+            messages[0]['content'] = base_prompt + '\nAuthoritative current facts: ' + json.dumps(facts((await self.store.acall(self.store.snapshot, sid))))
             evidence = json.loads(current['evidence'] or '{}')
             allowed = {'retrieve_policy', 'create_escalation'}
             if not current['verified'] and credentials_supplied:
@@ -268,14 +271,14 @@ class Orchestrator:
                         raise ValueError('Unavailable tool')
                     args = TOOLS[name][0].model_validate(args).model_dump()
                 except (ValueError, ValidationError):
-                    self.store.event(sid, trace, 'model.tool_rejected', {'tool': str(name), 'reason': 'Unavailable tool or invalid arguments'})
+                    (await self.store.acall(self.store.event, sid, trace, 'model.tool_rejected', {'tool': str(name), 'reason': 'Unavailable tool or invalid arguments'}))
                     messages.append({'role': 'tool', 'tool_name': str(name), 'content': json.dumps({'error': 'Tool unavailable or arguments invalid. Use only advertised tools with their exact schema. No action executed.'})})
                     continue
                 if name == 'retrieve_policy':
-                    prior = json.loads(self.store.session(sid)['evidence'] or '{}')
+                    prior = json.loads((await self.store.acall(self.store.session, sid))['evidence'] or '{}')
                     if prior.get('query') == policy_query(args['question']) and prior.get('sufficient'):
                         policy_reviewed = True
-                        self.store.event(sid, trace, 'backend.retrieval_reused', {'tool': name, 'reason': 'Identical query already has recorded evidence'})
+                        (await self.store.acall(self.store.event, sid, trace, 'backend.retrieval_reused', {'tool': name, 'reason': 'Identical query already has recorded evidence'}))
                         messages.append({'role': 'tool', 'tool_name': name, 'content': json.dumps(prior)})
                         continue
                 result = await self.invoke(sid, trace, name, args, confirmed)
@@ -287,7 +290,7 @@ class Orchestrator:
                     policy_reviewed = True
                 progress = 'Your account is verified.\n\n' if name == 'verify_identity' and result.get('verified') else 'I’ve retrieved the available policy information.\n\n' if name == 'retrieve_policy' and result.get('sufficient') else None
                 if progress:
-                    self.store.event(sid, trace, 'response.progress', {'tool': name, 'text': progress, 'source': 'confirmed backend result'})
+                    (await self.store.acall(self.store.event, sid, trace, 'response.progress', {'tool': name, 'text': progress, 'source': 'confirmed backend result'}))
                     yield progress
                 # Action outcomes are authoritative, not another model interpretation.
                 if name == 'execute_refund':
@@ -296,7 +299,7 @@ class Orchestrator:
                     if result.get('refunded'):
                         yield f"Your simulated ${result['amount_cents']/100:.2f} refund is confirmed. Receipt {result['receipt']}." + (' The retry recovered the existing refund; no second refund was issued.' if result.get('duplicate_prevented') else '')
                     else:
-                        yield 'The refund was not executed. ' + result.get('error', 'The action could not be completed.') + (' Say or type "confirm refund" to authorize the pending simulated refund.' if self.store.session(sid)['pending'] else '')
+                        yield 'The refund was not executed. ' + result.get('error', 'The action could not be completed.') + (' Say or type "confirm refund" to authorize the pending simulated refund.' if (await self.store.acall(self.store.session, sid))['pending'] else '')
                     return
                 if name == 'check_eligibility' and not result.get('error'):
                     if result.get('already_refunded'):
@@ -315,39 +318,49 @@ class Orchestrator:
         yield f"I've paused this request for human review: {ticket['ticket_id']}."
 
     async def turn(self, sid: str, text: str, rid: str, channel: str):
+        try:
+            async with aclosing(self._turn(sid, text, rid, channel)) as stream:
+                async for event in stream:
+                    yield event
+        except StoreBusy:
+            yield {'kind': 'error', 'data': {'message': 'Database busy. Retry shortly; committed actions are preserved.', 'retryable': True}}
+            yield {'kind': 'done', 'data': {'status': 'error'}}
+
+    async def _turn(self, sid: str, text: str, rid: str, channel: str):
         async with self.locks[sid]:
-            if not self.store.claim(sid, rid, text):
-                yield {'kind': 'replayed', 'data': self.store.snapshot(sid)}
+            await self.store.acall(self.store.recover_session, sid)
+            if not (await self.store.acall(self.store.claim, sid, rid, text)):
+                yield {'kind': 'replayed', 'data': (await self.store.acall(self.store.snapshot, sid))}
                 return
-            if len([m for m in self.store.history(sid) if m['role'] == 'user']) >= self.settings.max_turns:
-                self.store.finish_request(sid, rid, 'rejected')
+            if len([m for m in (await self.store.acall(self.store.history, sid)) if m['role'] == 'user']) >= self.settings.max_turns:
+                (await self.store.acall(self.store.finish_request, sid, rid, 'rejected'))
                 yield {'kind': 'error', 'data': {'message': 'Session turn limit reached. Start a new demo.'}}
                 return
             trace = uuid4().hex
             start = time.perf_counter()
-            self.store.message(sid, 'user', text, channel)
-            self.store.event(sid, trace, 'turn.started', {'channel': channel, 'mode': 'fixture' if self.provider == 'fixture' else 'live', 'provider': self.provider})
-            mid = self.store.message(sid, 'assistant', '', channel, 'streaming')
+            (await self.store.acall(self.store.message, sid, 'user', text, channel))
+            (await self.store.acall(self.store.event, sid, trace, 'turn.started', {'channel': channel, 'mode': 'fixture' if self.provider == 'fixture' else 'live', 'provider': self.provider}))
+            mid = (await self.store.acall(self.store.message, sid, 'assistant', '', channel, 'streaming'))
             output, status = '', 'complete'
-            confirmed = refund_confirmation(text) and bool(self.store.session(sid)['pending'])
+            confirmed = refund_confirmation(text) and bool((await self.store.acall(self.store.session, sid))['pending'])
             try:
                 yield {'kind': 'start', 'data': {'message_id': mid, 'trace': trace}}
                 if wants_withdrawal(text):
-                    self.store.event(sid, trace, 'backend.routed', {'tool': 'cancel_refund', 'reason': 'Explicit withdrawal request'})
+                    (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'cancel_refund', 'reason': 'Explicit withdrawal request'}))
                     result = await self.invoke(sid, trace, 'cancel_refund', {})
                     output = 'The pending simulated refund proposal is cancelled. No refund was executed.' if result['cancelled'] else result['reason'] + '.'
                     if wants_human(text):
-                        self.store.event(sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': 'Explicit customer request for human assistance'})
+                        (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': 'Explicit customer request for human assistance'}))
                         ticket = await self.invoke(sid, trace, 'create_escalation', {'reason': 'Customer explicitly requested human assistance'})
                         output += f" Created simulated human-review ticket {ticket['ticket_id']}."
                     yield {'kind': 'delta', 'data': {'text': output}}
                 elif wants_human(text):
-                    self.store.event(sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': 'Explicit customer request for human assistance'})
+                    (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'create_escalation', 'reason': 'Explicit customer request for human assistance'}))
                     result = await self.invoke(sid, trace, 'create_escalation', {'reason': 'Customer explicitly requested human assistance'})
                     output = f"Created simulated human-review ticket {result['ticket_id']}. No refund was executed by this handoff."
                     yield {'kind': 'delta', 'data': {'text': output}}
-                elif refund_confirmation(text) and not self.store.session(sid)['pending']:
-                    self.store.event(sid, trace, 'backend.routed', {'tool': 'authorization_check', 'reason': 'No existing pending proposal to authorize'})
+                elif refund_confirmation(text) and not (await self.store.acall(self.store.session, sid))['pending']:
+                    (await self.store.acall(self.store.event, sid, trace, 'backend.routed', {'tool': 'authorization_check', 'reason': 'No existing pending proposal to authorize'}))
                     output = 'There is no pending refund proposal to authorize. No refund was executed. Request a new investigation if needed.'
                     yield {'kind': 'delta', 'data': {'text': output}}
                 elif self.ollama:
@@ -368,17 +381,29 @@ class Orchestrator:
                         await asyncio.sleep(0.012)
             except (asyncio.CancelledError, GeneratorExit):
                 status = 'interrupted'
-                self.store.event(sid, trace, 'turn.interrupted', {'channel': channel, 'note': 'Actions already committed remain recorded; generated text may not have been heard.'})
+                with CancelScope(shield=True):
+                    try:
+                        await self.store.acall(self.store.event, sid, trace, 'turn.interrupted', {'channel': channel, 'note': 'Actions already committed remain recorded; generated text may not have been heard.'})
+                    except StoreBusy:
+                        pass  # Next turn recovers interrupted metadata; committed actions stay intact.
+                raise
+            except StoreBusy:
+                status = 'error'
                 raise
             except Exception as exc:
                 status = 'error'
                 # Provider exceptions may contain request data; keep them out of UI/logs.
                 message = str(exc) if isinstance(exc, ValueError) else 'Provider unavailable. Your committed actions are preserved. Retry or request human review.'
-                self.store.event(sid, trace, 'turn.failed', {'message': message, 'error_type': type(exc).__name__})
+                (await self.store.acall(self.store.event, sid, trace, 'turn.failed', {'message': message, 'error_type': type(exc).__name__}))
                 output += '\n' + message
                 yield {'kind': 'delta', 'data': {'text': '\n' + message}}
             finally:
-                self.store.finish_message(mid, output, status)
-                self.store.finish_request(sid, rid, status)
-                self.store.event(sid, trace, 'turn.finished', {'status': status, 'latency_ms': round((time.perf_counter() - start) * 1000, 1)})
+                with CancelScope(shield=True):
+                    try:
+                        await self.store.acall(self.store.finish_message, mid, output, status)
+                        await self.store.acall(self.store.finish_request, sid, rid, status)
+                        await self.store.acall(self.store.event, sid, trace, 'turn.finished', {'status': status, 'latency_ms': round((time.perf_counter() - start) * 1000, 1)})
+                    except StoreBusy:
+                        if status != 'interrupted':
+                            raise
             yield {'kind': 'done', 'data': {'status': status, 'message_id': mid}}

@@ -62,12 +62,12 @@ async def anthropic_round(service, sid, trace, messages, tools, response_schema=
     # OpenRouter can report cache writes separately; allow the maximum 2x input cache-write rate.
     input_multiplier = 2 if provider == 'openrouter' else 1
     reserve = (input_bound * input_multiplier * config.input_usd_per_million + 600 * config.output_usd_per_million) / 1_000_000
-    budget_id = service.store.reserve(sid, provider, reserve, config)
-    request_id = request_trace(service, sid, trace, model, system, converted, offered, response_schema)
+    budget_id = (await service.store.acall(service.store.reserve, sid, provider, reserve, config))
+    request_id = await service.store.acall(request_trace, service, sid, trace, model, system, converted, offered, response_schema)
     started = time.perf_counter()
     # No retries. Interrupted/failed requests retain their full reservation.
     response = await service.client.messages.create(**request)
-    response_trace(service, sid, trace, request_id, response)
+    await service.store.acall(response_trace, service, sid, trace, request_id, response)
     usage = response.usage
     cache_read = (getattr(usage, 'cache_read_input_tokens', 0) or 0) if provider == 'openrouter' else 0
     cache_write = (getattr(usage, 'cache_creation_input_tokens', 0) or 0) if provider == 'openrouter' else 0
@@ -77,14 +77,14 @@ async def anthropic_round(service, sid, trace, messages, tools, response_schema=
     # Conservative estimate, not a provider invoice: cache reads use the input ceiling,
     # and cache writes use the highest published Haiku cache-write multiplier.
     cost = ((usage.input_tokens + cache_read + 2 * cache_write) * config.input_usd_per_million + usage.output_tokens * config.output_usd_per_million) / 1_000_000
-    service.store.settle(budget_id, cost)
-    service.store.event(sid, trace, 'llm.usage', {'provider': provider, 'model': model, 'phase': 'response_validation' if response_schema else 'tool_selection', 'input_tokens': input_tokens, 'cache_read_input_tokens': cache_read, 'cache_creation_input_tokens': cache_write, 'output_tokens': usage.output_tokens, 'estimated_cost_usd': cost, 'reserved_usd': reserve, 'latency_ms': round((time.perf_counter() - started) * 1000, 1), 'stop_reason': response.stop_reason})
+    (await service.store.acall(service.store.settle, budget_id, cost))
+    (await service.store.acall(service.store.event, sid, trace, 'llm.usage', {'provider': provider, 'model': model, 'phase': 'response_validation' if response_schema else 'tool_selection', 'input_tokens': input_tokens, 'cache_read_input_tokens': cache_read, 'cache_creation_input_tokens': cache_write, 'output_tokens': usage.output_tokens, 'estimated_cost_usd': cost, 'reserved_usd': reserve, 'latency_ms': round((time.perf_counter() - started) * 1000, 1), 'stop_reason': response.stop_reason}))
     calls = [b for b in response.content if b.type == 'tool_use']
     text = ''.join(b.text for b in response.content if b.type == 'text')
     if response_schema:
         text = json.dumps(calls[0].input) if len(calls) == 1 and calls[0].name == 'submit_reply' else ''
     message = {'role': 'assistant', 'content': text, 'tool_calls': [] if response_schema else [{'id': c.id, 'function': {'name': c.name, 'arguments': c.input}} for c in calls]}
-    service.store.event(sid, trace, 'model.candidate', {'phase': 'structured_reply' if response_schema else 'tool_selection', 'text': text, 'tools': [c.name for c in calls], 'published': False})
+    (await service.store.acall(service.store.event, sid, trace, 'model.candidate', {'phase': 'structured_reply' if response_schema else 'tool_selection', 'text': text, 'tools': [c.name for c in calls], 'published': False}))
     if cost > reserve:
         raise ValueError('Provider usage exceeded its conservative reservation; stop the benchmark')
     if response.stop_reason == 'max_tokens':

@@ -20,6 +20,7 @@ test('withdrawal persists and direct human handoff bypasses identity', async ({p
   await expect(page.locator('.receipt')).toHaveCount(0);
   await expect(page.getByTestId('live-signal')).toHaveAttribute('data-state', 'cancelled');
   await page.locator('.sidebar').getByRole('button', {name: 'Sessions', exact: true}).click();
+  await page.getByRole('button', {name: 'Choose a demo account', exact: true}).click();
   await page.getByRole('button', {name: 'New session', exact: true}).click();
   await send('Please send this to a human billing specialist. I do not have a PIN.');
   await expect(page.locator('.ticket')).toBeVisible();

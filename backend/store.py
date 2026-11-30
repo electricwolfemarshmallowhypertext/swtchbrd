@@ -3,16 +3,28 @@ import json
 import secrets
 import sqlite3
 import time
+from functools import partial
+import anyio
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 
+class StoreBusy(RuntimeError):
+    """Transient database contention; never retry business actions implicitly."""
+
+
+class RequestConflict(ValueError):
+    pass
+
+
 class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        # SQLite has one writer. Serialize short async DB calls off the event loop.
+        self._db_limiter = anyio.CapacityLimiter(1)
         with self.db() as db:
             db.executescript('''
                 PRAGMA journal_mode=WAL;
@@ -44,6 +56,10 @@ class Store:
                     conversation_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, grant_id TEXT NOT NULL UNIQUE);
                 CREATE TABLE IF NOT EXISTS voice_grants (
                     id TEXT PRIMARY KEY, session_id TEXT NOT NULL, expires REAL NOT NULL);
+                CREATE INDEX IF NOT EXISTS messages_session_created ON messages(session_id, created);
+                CREATE INDEX IF NOT EXISTS events_session_id ON events(session_id, id);
+                CREATE INDEX IF NOT EXISTS spend_session ON spend(session_id);
+                CREATE INDEX IF NOT EXISTS spend_day ON spend(day);
             ''')
             # A killed process cannot resume an in-flight provider stream.
             db.execute("UPDATE messages SET status='interrupted' WHERE status='streaming'")
@@ -51,13 +67,20 @@ class Store:
 
     @contextmanager
     def db(self):
-        db = sqlite3.connect(self.path, timeout=10)
+        db = sqlite3.connect(self.path, timeout=0.25)
         db.row_factory = sqlite3.Row
         try:
             with db:
                 yield db
+        except sqlite3.OperationalError as exc:
+            if getattr(exc, 'sqlite_errorcode', 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise StoreBusy('Database busy. Retry shortly; committed actions are preserved.') from exc
+            raise
         finally:
             db.close()
+
+    async def acall(self, function, *args, **kwargs):
+        return await anyio.to_thread.run_sync(partial(function, *args, **kwargs), limiter=self._db_limiter)
 
     @staticmethod
     def owner_hash(owner: str) -> str:
@@ -110,13 +133,21 @@ class Store:
 
     def claim(self, sid: str, rid: str, text: str) -> bool:
         with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
             existing = db.execute('SELECT text FROM requests WHERE session_id=? AND request_id=?', (sid, rid)).fetchone()
             if existing:
                 if existing['text'] != text:
-                    raise ValueError('Request ID reused with different text')
+                    raise RequestConflict('Request ID reused with different text')
                 return False
             db.execute('INSERT INTO requests VALUES(?,?,?,?)', (sid, rid, text, 'running'))
         return True
+
+    def recover_session(self, sid: str):
+        # Called only while the orchestrator holds this session's lock. A prior
+        # stream may have lost its final status write during database contention.
+        with self.db() as db:
+            db.execute("UPDATE messages SET status='interrupted' WHERE session_id=? AND status='streaming'", (sid,))
+            db.execute("UPDATE requests SET status='interrupted' WHERE session_id=? AND status='running'", (sid,))
 
     def finish_request(self, sid: str, rid: str, status: str):
         with self.db() as db:

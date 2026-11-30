@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     rate_chat_limit: int = Field(default=30, ge=1, le=1000)
     rate_voice_token_limit: int = Field(default=5, ge=1, le=1000)
     rate_max_keys: int = Field(default=10000, ge=1, le=100000)
+    event_stream_limit: int = Field(default=256, ge=1, le=1024)
+    event_streams_per_owner: int = Field(default=4, ge=1, le=16)
     secure_cookie: bool = False
     public_url: str = 'http://localhost:8017'
     demo_access_code: str = ''

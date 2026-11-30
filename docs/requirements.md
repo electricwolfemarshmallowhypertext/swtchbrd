@@ -9,9 +9,9 @@ Updated November 30, 2026.
 - [x] Implement chat and ElevenLabs Speech Engine integration with shared session state.
 - [x] Implement policy document chunking and vector retrieval, confidence guardrails, escalation and simulated support tools.
 - [x] Enforce identity verification, policy eligibility, explicit refund approval, cancellation and idempotency in the backend.
-- [x] Run the complete local backend suite: **160 passed in 26.00 seconds**.
+- [x] Run the complete local backend suite: **172 passed in 41.97 seconds** after the accepted audit corrections.
 - [x] Pass TypeScript and production build. Existing large-bundle warning remains; no lint script is configured.
-- [x] Record earlier offline browser coverage: 19 cases passed, with one optional live-model case skipped. Later focused UI checks are recorded in the historical implementation log, not added to that total.
+- [x] Repeat offline browser regressions: 19 passed in the batch; one stale test-navigation failure corrected and passed on focused rerun. Total: 20 distinct offline cases passed; one optional model case skipped.
 - [x] Complete guided onboarding, readable Sessions/Knowledge panels, contextual diagnostics and compact chat/voice controls.
 - [x] Commit and push application corrections as `33152a4`; user reports updating the VPS and a healthy container.
 - [x] User supplied VPS configuration output confirming OpenRouter and ElevenLabs credentials, engine ID, $0.50 run/day/session application caps and a 120-second voice limit, then reported a healthy container after activation.
@@ -36,4 +36,38 @@ See [technical evidence](architecture.md#user-supplied-deployed-refund-evidence)
 - Production readiness in the supplied rubric concerns rate limiting, graceful error recovery, deployment stability and clear walkthrough communication. Production-scale load certification is not an additional submission requirement.
 - Historical test artifacts are retained unchanged for traceability. This checklist describes current delivery and submission work.
 
-No application code, settings or deployment was changed by this status correction.
+The earlier status correction was documentation-only. The subsequently approved engineering corrections are recorded below; no VPS changes or paid calls were made.
+
+## Requested local reliability evaluation
+
+- [x] Completed isolated Linux-volume evaluation with network disabled and simulated provider responses; 806 measured workflows / 2,418 turns, up to 256 concurrent sessions, no load-workflow errors.
+- [x] Verified scoped ownership, concurrent refund authorization/idempotency, $0.50 concurrent budget enforcement, rate limiting, and process/container restart persistence.
+- [x] Reran local regressions: 160 passed in 28.91 seconds. No paid API calls.
+- [x] Recorded confirmed SQLite lock-timeout HTTP 500, latency growth and source-backed retention/query-index findings. See [report, evidence and reproduction](production-reliability-evaluation.md).
+- [x] User accepted the evaluation findings and authorized targeted fixes. Original baseline evidence is preserved; final repeat results are below. No production-scale certification.
+
+The user-confirmed deployed voice and refund results above remain current. This evaluation measures a separate offline synthetic workload; it does not replace or fabricate live-provider results.
+
+## Independent engineering audit
+
+- [x] Independent read-only review completed; evidence arithmetic and core source hashes checked.
+- [x] Confirmed contention HTTP 500 and uncaught conflicting request-ID error; documented credential-correction, SSE coverage, resource-lifecycle, reproducibility and documentation gaps.
+- [x] User accepted the [two-column engineering audit](end-to-end-engineering-audit.md). Implemented and verified scoped corrections in the [correction report](audit-corrections.md). Passing functional tests alone does not establish production readiness.
+
+No deployment, paid calls or application changes were performed for the audit.
+
+
+## Accepted audit corrections: current delivery status
+
+- [x] Correct SQLite busy handling and off-loop short DB calls; held-writer response measured at 503 in 255 ms, followed by successful recovery.
+- [x] Return 409 for conflicting request IDs before response streaming; preserve same-payload replay.
+- [x] Recover from wrong/malformed credentials through explicit complete corrections without bypassing ownership or refund approval.
+- [x] Bound active SSE streams, verify disconnect cleanup, reclaim idle session locks and add history/event/spend indexes.
+- [x] Pin Docker base digests and Linux runtime dependency versions; evaluate the fresh deployment image as the non-root app user with real offline retrieval, SSE and Linux-volume storage.
+- [x] Run full backend regressions, frontend build/type check and offline browser regressions. No model/audio calls.
+- [x] Preserve and report stress failures: 5/128 and 9/256 workflows; 64-session burst and 16-session sustained sample had zero workflow failures. No safe production-capacity claim.
+- [x] Correct public README positioning and operations links; preserve local development and safe test infrastructure.
+- [x] Independent final source/evidence review completed with no blocking findings; approved for the user-authorized commit and push.
+- [ ] User applies the pinned update command on the VPS. No deployment performed by this correction task.
+
+No additional infrastructure or UI redesign was added. The existing $0.50 provider configuration was not changed. See [corrections, measurements and remaining limits](audit-corrections.md).

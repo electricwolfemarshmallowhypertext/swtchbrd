@@ -38,11 +38,28 @@ EMAIL_PATTERN = r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}'
 
 
 def supplied_identity(history: list[dict]) -> dict | None:
-    """Only one explicitly supplied address/PIN pair; never select among conflicts."""
-    text = '\n'.join(m.get('text', '') for m in history if m['role'] == 'user')
-    emails = set(re.findall(EMAIL_PATTERN, text.lower()))
-    pins = set(re.findall(r'\b\d{4}\b', text))
-    if len(emails) == len(pins) == 1:
+    """Credential-only history; explicit complete corrections replace a prior pair."""
+    emails, pins = set(), set()
+    invalid_correction = False
+    for message in history:
+        if message['role'] != 'user':
+            continue
+        text = message.get('text', '').lower()
+        addresses = set(re.findall(EMAIL_PATTERN, text))
+        # Unrelated dates/numbers are not credential submissions.
+        credential_input = addresses or re.search(r'\b(?:pin|credentials?)\b', text) or re.fullmatch(r'\s*\d{4}\s*[.!]?\s*', text)
+        if not credential_input:
+            continue
+        numbers = set(re.findall(r'\b\d{4}\b', text))
+        correction = re.match(r'\s*(?:correction|corrected credentials|replace credentials)\s*[:,-]?\s*', text)
+        if correction:
+            # A malformed replacement invalidates the old candidate; never reuse it.
+            emails, pins = addresses, numbers
+            invalid_correction = len(emails) != 1 or len(pins) != 1
+        else:
+            emails.update(addresses)
+            pins.update(numbers)
+    if not invalid_correction and len(emails) == len(pins) == 1:
         return {'email': next(iter(emails)), 'pin': next(iter(pins))}
     return None
 
@@ -58,7 +75,7 @@ def personal_account_request(text: str) -> bool:
     if re.search(r'\b(?:investigate|check)\b.{0,50}\b(?:account|billing|debit|charge|payment|subscription)\b|\brefund (?:please|me)\b', text):
         return True
     # Credential-only replies are an explicit verification step, not a policy request.
-    remaining = re.sub(r'\b(?:email|pin|code|credentials|verify|identity|is|my|and)\b', '', text)
+    remaining = re.sub(r'\b(?:email|pin|code|credentials|verify|identity|is|my|and|correction|corrected|replace)\b', '', text)
     return not re.search(r'\w', remaining)
 
 

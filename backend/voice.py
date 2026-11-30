@@ -44,7 +44,7 @@ class Voice:
             raise
         except (ApiError, httpx.HTTPError, TimeoutError) as exc:
             status = 429 if getattr(exc, 'status_code', None) == 429 else 503
-            self.store.event(sid, 'voice-token', 'voice.failed', {'error_type': type(exc).__name__, 'status': status, 'reservation_policy': 'Any existing reservation is retained'})
+            (await self.store.acall(self.store.event, sid, 'voice-token', 'voice.failed', {'error_type': type(exc).__name__, 'status': status, 'reservation_policy': 'Any existing reservation is retained'}))
             raise HTTPException(status, 'Voice provider unavailable. No voice session was started; retry later. Existing reservations are retained.', headers={'Retry-After': '30'}) from exc
 
     async def _token(self, sid):
@@ -56,12 +56,12 @@ class Voice:
             raise HTTPException(503, str(exc)) from exc
         amount = self.settings.voice_max_seconds / 60 * self.settings.voice_usd_per_minute
         try:
-            reservation = self.store.reserve(sid, 'elevenlabs', amount, self.settings)
+            reservation = (await self.store.acall(self.store.reserve, sid, 'elevenlabs', amount, self.settings))
         except ValueError as exc:
             raise HTTPException(429, str(exc)) from exc
         response = await self.client.conversational_ai.conversations.get_webrtc_token(agent_id=self.settings.elevenlabs_engine_id, request_options={'max_retries': 0, 'timeout_in_seconds': 15})
-        grant = self.store.grant(sid)
-        self.store.event(sid, reservation, 'voice.reserved', {'max_seconds': self.settings.voice_max_seconds, 'reserved_cost_usd': amount, 'actual_cost_usd': None, 'note': 'Conservative reservation. Actual credits and billing are reported by ElevenLabs.'})
+        grant = (await self.store.acall(self.store.grant, sid))
+        (await self.store.acall(self.store.event, sid, reservation, 'voice.reserved', {'max_seconds': self.settings.voice_max_seconds, 'reserved_cost_usd': amount, 'actual_cost_usd': None, 'note': 'Conservative reservation. Actual credits and billing are reported by ElevenLabs.'}))
         return {'token': response.token, 'grant': grant, 'max_seconds': self.settings.voice_max_seconds}
 
     async def handle(self, websocket: WebSocket):
@@ -70,19 +70,19 @@ class Voice:
             await websocket.close(code=1008)
             return
         grant = websocket.headers.get('x-swtchbrd-grant', '')
-        sid = self.store.grant_session(grant)
+        sid = (await self.store.acall(self.store.grant_session, grant))
         if not sid:
             await websocket.close(code=1008)
             return
         await websocket.accept()
         session = engine.create_session(websocket)
 
-        def initialized(conversation_id):
-            self.store.bind(sid, grant, conversation_id)
-            self.store.event(sid, conversation_id, 'voice.connected', {'conversation_id': conversation_id})
+        async def initialized(conversation_id):
+            await self.store.acall(self.store.bind, sid, grant, conversation_id)
+            await self.store.acall(self.store.event, sid, conversation_id, 'voice.connected', {'conversation_id': conversation_id})
 
         async def transcript(messages):
-            if self.store.voice_session(session.conversation_id) != sid:
+            if (await self.store.acall(self.store.voice_session, session.conversation_id)) != sid:
                 session.close()
                 return
             user_messages = [m for m in messages if m.role == 'user']
@@ -102,10 +102,10 @@ class Voice:
             async with aclosing(chunks()) as output:
                 await session.send_response(output)
 
-        def ended():
-            sid = self.store.voice_session(session.conversation_id)
+        async def ended():
+            sid = await self.store.acall(self.store.voice_session, session.conversation_id)
             if sid:
-                self.store.event(sid, session.conversation_id, 'voice.disconnected', {})
+                await self.store.acall(self.store.event, sid, session.conversation_id, 'voice.disconnected', {})
 
         session.on('init', initialized)
         session.on('user_transcript', transcript)

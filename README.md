@@ -10,6 +10,8 @@ All customer accounts, refunds, and escalation tickets are simulated. No real pa
 
 ## Try the refund demo
 
+Use the deployed application at [swtchbrd.moop.fyi](https://swtchbrd.moop.fyi/). No local installation is required.
+
 1. Open [swtchbrd.moop.fyi](https://swtchbrd.moop.fyi/) and select **Try the refund demo**.
 2. Follow Maya Chen's duplicate-charge inquiry. When asked, select **Send demo verification** to use the displayed sample credentials.
 3. Review the policy checks. Select **Confirm refund** to authorize the simulated action.
@@ -23,19 +25,15 @@ The request indicator distinguishes listening, thinking, acting, and a confirmed
 
 | Area | Current status |
 | --- | --- |
-| Guided chat | Scripted demonstration using actual backend actions and vector policy retrieval. It is labeled as a guided demo. |
+| Guided chat | Guided starting scenario using the normal backend and vector policy retrieval. Local fixture mode is scripted; live mode uses the configured reasoning provider. |
 | Refund safeguards | Identity, policy eligibility, explicit approval, cancellation, and duplicate prevention are covered by offline tests. |
 | AI reasoning | Haiku 4.5 through OpenRouter is integrated. Backend-controlled identity verification and refund authorization are covered by offline tests. A user-supplied deployed transcript shows a completed authorized refund flow. |
 | Voice | ElevenLabs Speech Engine is integrated and enabled on the VPS. The user confirmed successful live voice testing on November 30. |
 | Diagnostics | Recorded tool events, policy sources, timing, and redacted model-request traces. Model usage appears only when recorded; cost figures are estimates. |
 
-The latest recorded checks are **160 backend tests passed**, **19 offline browser cases passed**, and a successful TypeScript check and production build. One optional live-model browser case was skipped. See the [verification details](docs/architecture.md#verification-and-known-limitations) for scope and evidence.
+## Local development and testing
 
-On November 30, the user confirmed live voice testing and supplied a deployed transcript showing identity verification, policy retrieval, eligibility checking, explicit customer approval, and a completed simulated $29.00 refund (receipt `REF-1274551033`). These are user-reported deployment results. See [deployed evidence](docs/architecture.md#user-supplied-deployed-refund-evidence).
-
-The public URL is the deployment destination. A pushed commit is not automatically deployed, and the hosted version may differ from this repository.
-
-## Run locally
+Local setup is optional for development, regression tests and isolated load testing. Use the deployed application for the demo; do not run load tests against the public service.
 
 Requires Python 3.12 and Node.js 24. From the repository directory in PowerShell:
 
