@@ -11,12 +11,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / '.env', extra='ignore')
     data_dir: Path = ROOT / 'data'
     enable_live_ai: bool = False
-    llm_provider: Literal['ollama', 'anthropic'] = 'ollama'
+    llm_provider: Literal['ollama', 'anthropic', 'openrouter'] = 'openrouter'
     ollama_url: str = 'http://127.0.0.1:11434'
     ollama_model: str = 'qwen3.5:4b'
     ollama_timeout_seconds: float = 90
     ollama_num_ctx: int = 16384
     enable_voice: bool = False
+    openrouter_api_key: str = ''
+    openrouter_model: Literal['anthropic/claude-haiku-4.5'] = 'anthropic/claude-haiku-4.5'
     anthropic_api_key: str = ''
     anthropic_model: str = 'claude-haiku-4-5-20251001'
     elevenlabs_api_key: str = ''
@@ -33,7 +35,9 @@ class Settings(BaseSettings):
     input_usd_per_million: float = 1.0
     output_usd_per_million: float = 5.0
     voice_usd_per_minute: float = 0.08
-    voice_max_seconds: int = 180
+    voice_max_seconds: int = Field(default=180, ge=1, le=180)
+    voice_daily_limit: int = Field(default=20, ge=1, le=20)
+    voice_concurrency_limit: int = Field(default=2, ge=1, le=2)
     max_turns: int = 30
     rate_window_seconds: int = Field(default=60, ge=1, le=3600)
     rate_session_limit: int = Field(default=10, ge=1, le=1000)

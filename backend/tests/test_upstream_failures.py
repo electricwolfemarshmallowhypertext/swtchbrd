@@ -48,7 +48,7 @@ async def test_voice_token_failure_retains_spend_and_recovers(system, failure, s
     voice = Voice(settings, store, orchestrator)
     issue = AsyncMock(side_effect=[failure, SimpleNamespace(token='mock-token')])
     voice.client = SimpleNamespace(conversational_ai=SimpleNamespace(conversations=SimpleNamespace(get_webrtc_token=issue)))
-    voice.engine = SimpleNamespace(config=SimpleNamespace(auth=SimpleNamespace(enable_auth=True), speech_engine=SimpleNamespace(request_headers={'x-swtchbrd-grant': SimpleNamespace(variable_name='secret__swtchbrd_grant')}), conversation=SimpleNamespace(max_duration_seconds=180)))
+    voice.engine = SimpleNamespace(config=SimpleNamespace(call_limits=SimpleNamespace(daily_limit=20, agent_concurrency_limit=2, bursting_enabled=False), auth=SimpleNamespace(enable_auth=True), speech_engine=SimpleNamespace(request_headers={'x-swtchbrd-grant': SimpleNamespace(variable_name='secret__swtchbrd_grant')}), conversation=SimpleNamespace(max_duration_seconds=180)))
     sid = store.create('owner', 'maya')
     with pytest.raises(HTTPException) as caught:
         await voice.token(sid)

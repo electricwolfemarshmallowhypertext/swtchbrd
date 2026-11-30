@@ -39,6 +39,12 @@ class Orchestrator:
         if self.provider == 'anthropic' and not settings.anthropic_api_key:
             raise ValueError('Anthropic was selected but its API key is not configured')
         self.client = AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=0, timeout=30) if self.provider == 'anthropic' else None
+        if self.provider == 'openrouter':
+            if not settings.openrouter_api_key:
+                raise ValueError('OpenRouter was selected but its API key is not configured')
+            # Explicit bearer credentials bypass SDK environment credential discovery.
+            self.client = AsyncAnthropic(auth_token=settings.openrouter_api_key, base_url='https://openrouter.ai/api', max_retries=0, timeout=30)
+
         self.ollama = Ollama(settings) if self.provider == 'ollama' else None
 
     async def close(self):

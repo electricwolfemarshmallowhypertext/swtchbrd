@@ -36,10 +36,18 @@ def request_messages(messages):
 
 
 async def anthropic_round(service, sid, trace, messages, tools, response_schema=None):
+    config = service.settings
+    provider = service.provider
+    model = config.openrouter_model if provider == 'openrouter' else config.anthropic_model
     system, converted = request_messages(messages)
     offered = [{'name': t['function']['name'], 'description': t['function']['description'], 'input_schema': t['function']['parameters']} for t in tools]
     # SDK 2.x removed the typed sampling argument; Haiku 4.5 still accepts it on the wire.
-    request = {'model': service.settings.anthropic_model, 'max_tokens': 600, 'extra_body': {'temperature': 0}, 'extra_headers': {'anthropic-version': '2023-06-01'}, 'system': system, 'messages': converted}
+    request = {'model': model, 'max_tokens': 600, 'extra_body': {'temperature': 0}, 'extra_headers': {'anthropic-version': '2023-06-01'}, 'system': system, 'messages': converted}
+    if provider == 'openrouter':
+        request['extra_body']['provider'] = {
+            'allow_fallbacks': False, 'require_parameters': True,
+            'max_price': {'prompt': config.input_usd_per_million, 'completion': config.output_usd_per_million},
+        }
     if response_schema:
         offered = [{'name': 'submit_reply', 'description': 'Return the selected response for backend validation; this performs no business action.', 'input_schema': response_schema}]
         request['tool_choice'] = {'type': 'tool', 'name': 'submit_reply'}
@@ -49,16 +57,24 @@ async def anthropic_round(service, sid, trace, messages, tools, response_schema=
     input_bound = len(json.dumps(request, ensure_ascii=False).encode()) + 4096
     if input_bound > 50000:
         raise ValueError('Conversation context limit reached')
-    config = service.settings
-    reserve = (input_bound * config.input_usd_per_million + 600 * config.output_usd_per_million) / 1_000_000
-    budget_id = service.store.reserve(sid, 'anthropic', reserve, config)
+    # OpenRouter can report cache writes separately; allow the maximum 2x input cache-write rate.
+    input_multiplier = 2 if provider == 'openrouter' else 1
+    reserve = (input_bound * input_multiplier * config.input_usd_per_million + 600 * config.output_usd_per_million) / 1_000_000
+    budget_id = service.store.reserve(sid, provider, reserve, config)
     started = time.perf_counter()
     # No retries. Interrupted/failed requests retain their full reservation.
     response = await service.client.messages.create(**request)
     usage = response.usage
-    cost = (usage.input_tokens * config.input_usd_per_million + usage.output_tokens * config.output_usd_per_million) / 1_000_000
+    cache_read = (getattr(usage, 'cache_read_input_tokens', 0) or 0) if provider == 'openrouter' else 0
+    cache_write = (getattr(usage, 'cache_creation_input_tokens', 0) or 0) if provider == 'openrouter' else 0
+    if any(type(value) is not int or value < 0 for value in (usage.input_tokens, usage.output_tokens, cache_read, cache_write)):
+        raise ValueError('Provider returned invalid usage; reservation retained')
+    input_tokens = usage.input_tokens + cache_read + cache_write
+    # Conservative estimate, not a provider invoice: cache reads use the input ceiling,
+    # and cache writes use the highest published Haiku cache-write multiplier.
+    cost = ((usage.input_tokens + cache_read + 2 * cache_write) * config.input_usd_per_million + usage.output_tokens * config.output_usd_per_million) / 1_000_000
     service.store.settle(budget_id, cost)
-    service.store.event(sid, trace, 'llm.usage', {'provider': 'anthropic', 'model': config.anthropic_model, 'phase': 'response_validation' if response_schema else 'tool_selection', 'input_tokens': usage.input_tokens, 'output_tokens': usage.output_tokens, 'estimated_cost_usd': cost, 'reserved_usd': reserve, 'latency_ms': round((time.perf_counter() - started) * 1000, 1), 'stop_reason': response.stop_reason})
+    service.store.event(sid, trace, 'llm.usage', {'provider': provider, 'model': model, 'phase': 'response_validation' if response_schema else 'tool_selection', 'input_tokens': input_tokens, 'cache_read_input_tokens': cache_read, 'cache_creation_input_tokens': cache_write, 'output_tokens': usage.output_tokens, 'estimated_cost_usd': cost, 'reserved_usd': reserve, 'latency_ms': round((time.perf_counter() - started) * 1000, 1), 'stop_reason': response.stop_reason})
     calls = [b for b in response.content if b.type == 'tool_use']
     text = ''.join(b.text for b in response.content if b.type == 'text')
     if response_schema:

@@ -9,6 +9,17 @@ import httpx
 from fastapi import HTTPException, WebSocket
 
 
+def validate_engine_limits(config, settings):
+    if config is None:
+        raise ValueError('Speech Engine configuration is missing')
+    header = (config.speech_engine.request_headers or {}).get('x-swtchbrd-grant')
+    limits = getattr(config, 'call_limits', None)
+    if not config.auth.enable_auth or not 0 < config.conversation.max_duration_seconds <= settings.voice_max_seconds or getattr(header, 'variable_name', None) != 'secret__swtchbrd_grant':
+        raise ValueError('Speech Engine must require authentication, session grants and the configured duration cap')
+    if limits is None or not 0 < limits.daily_limit <= settings.voice_daily_limit or not 0 < limits.agent_concurrency_limit <= settings.voice_concurrency_limit or limits.bursting_enabled:
+        raise ValueError('Speech Engine must enforce daily/concurrency limits with bursting disabled')
+
+
 class Voice:
     def __init__(self, settings, store, orchestrator):
         self.settings, self.store, self.orchestrator = settings, store, orchestrator
@@ -39,10 +50,10 @@ class Voice:
     async def _token(self, sid):
         engine = await self.resource()
         # Refuse a public/unbounded engine: browser-only timeouts are not spending controls.
-        config = engine.config
-        header = (config.speech_engine.request_headers or {}).get('x-swtchbrd-grant')
-        if not config.auth.enable_auth or config.conversation.max_duration_seconds > self.settings.voice_max_seconds or getattr(header, 'variable_name', None) != 'secret__swtchbrd_grant':
-            raise HTTPException(503, 'Speech Engine must require authentication and have the configured duration cap. Run the setup script.')
+        try:
+            validate_engine_limits(engine.config, self.settings)
+        except ValueError as exc:
+            raise HTTPException(503, str(exc)) from exc
         amount = self.settings.voice_max_seconds / 60 * self.settings.voice_usd_per_minute
         try:
             reservation = self.store.reserve(sid, 'elevenlabs', amount, self.settings)

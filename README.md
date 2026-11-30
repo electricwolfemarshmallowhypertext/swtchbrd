@@ -39,9 +39,23 @@ Click **Try the refund demo** to create Maya's session and send the duplicate-ch
 
 The recovery controls can fail a policy lookup or lose a refund acknowledgement after the SQLite commit. Retrying a committed refund returns the existing receipt. The unique `(session_id, transaction_id)` key prevents a second refund. Session ownership is protected by an HttpOnly cookie; another browser cannot read or mutate a session by knowing its ID.
 
+## OpenRouter reasoning (current integration)
+
+The selected route is **Haiku 4.5 through OpenRouter**, model `anthropic/claude-haiku-4.5`. Add `OPENROUTER_API_KEY` to the ignored `.env`; keep `ENABLE_LIVE_AI=false` until bounded live acceptance is approved. Use OpenRouter credits without connecting an Anthropic BYOK key. The app never sends its separate Anthropic credential to OpenRouter and does not fall back to direct Anthropic.
+
+The existing Anthropic-compatible tool protocol and backend response validation are retained. Requests use `https://openrouter.ai/api/v1/messages`, explicit bearer authentication, zero SDK retries, a 30-second timeout, 600 output tokens, required parameter support, no provider fallbacks, and configured price ceilings (currently $1/M input, $5/M output). Daily/session/run reservations remain shared with voice; failures and cancellation retain reservations. Usage and estimates are labeled `openrouter`. Cache-token accounting uses conservative input/cache-write ceilings; estimates are not provider invoices. No OpenRouter inference has yet been performed.
+
+References: [OpenRouter Anthropic-compatible base URL](https://openrouter.ai/docs/quickstart), [provider routing and price ceilings](https://openrouter.ai/docs/guides/routing/provider-selection), [Haiku model](https://openrouter.ai/anthropic/claude-haiku-4.5).
+
+## Speech Engine provisioning
+
+`python -m scripts.setup_voice --dry-run --public-url https://swtchbrd.moop.fyi` previews without provider access. Authorized provisioning uses `--save-id` to save the engine ID in the local ignored `.env` without enabling voice. An existing saved engine ID is updated rather than recreated. Provisioning disables retries and verifies the resulting configuration by reading it back. If a creation request times out before returning an ID, inspect the account before retrying to avoid creating a duplicate.
+
+Provider-side limits: authenticated engine with session grants, maximum 180 seconds, at most 20 conversations/day and two concurrent conversations, bursting off, recording off. The backend rejects token issuance if authentication, grants or these limits are absent or exceed its configuration. The API-key credit quota is a separate dashboard control; an engine conversation limit is not a monetary cap. Credit applicability and live audio acceptance still require verification.
+
 ## Historical local-model evaluation (not the selected provider)
 
-Haiku 4.5 is the preferred reasoning provider; `.env.example` selects Anthropic with paid inference disabled. Ollama/Qwen and Mistral failed reasoning acceptance. The following configuration is retained for reproducing historical local-model evidence only; do not use it for the current demo:
+Haiku 4.5 through OpenRouter is the preferred reasoning route; `.env.example` selects OpenRouter with paid inference disabled. Ollama/Qwen and Mistral failed reasoning acceptance. The following configuration is retained for reproducing historical local-model evidence only; do not use it for the current demo:
 
 ```dotenv
 ENABLE_LIVE_AI=true

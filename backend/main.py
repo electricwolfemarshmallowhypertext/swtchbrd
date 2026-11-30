@@ -81,7 +81,7 @@ def create_app(config: Settings = settings, search=None):
     @app.get('/api/health')
     async def health():
         provider = app.state.orchestrator.provider
-        return {'status': 'ok', 'mode': 'fixture' if provider == 'fixture' else 'live', 'provider': provider, 'voice_configured': app.state.voice.configured, 'rag': 'qdrant-cloud' if config.qdrant_url else 'qdrant-local', 'model': config.ollama_model if provider == 'ollama' else config.anthropic_model if provider == 'anthropic' else None, 'access_code_required': bool(config.demo_access_code)}
+        return {'status': 'ok', 'mode': 'fixture' if provider == 'fixture' else 'live', 'provider': provider, 'voice_configured': app.state.voice.configured, 'rag': 'qdrant-cloud' if config.qdrant_url else 'qdrant-local', 'model': config.ollama_model if provider == 'ollama' else config.anthropic_model if provider == 'anthropic' else config.openrouter_model if provider == 'openrouter' else None, 'access_code_required': bool(config.demo_access_code)}
 
     @app.get('/api/scenarios')
     async def scenarios():

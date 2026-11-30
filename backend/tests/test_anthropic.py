@@ -15,9 +15,10 @@ def response(text='', calls=(), tokens=100, stop='end_turn'):
     return SimpleNamespace(content=([SimpleNamespace(type='text', text=text)] if text else []) + [SimpleNamespace(type='tool_use', id=f'call-{i}', name=name, input=args) for i, (name, args) in enumerate(calls)], usage=SimpleNamespace(input_tokens=tokens, output_tokens=50), stop_reason=stop)
 
 
-async def service_with(system, responses):
+async def service_with(system, responses, provider="anthropic"):
     config, store, fixture = system
-    config.enable_live_ai, config.llm_provider, config.anthropic_api_key = True, 'anthropic', 'test-key'
+    config.enable_live_ai, config.llm_provider, config.anthropic_api_key = True, provider, 'test-key'
+    config.openrouter_api_key = 'openrouter-test-only'
     config.run_budget_usd = 2
     service = Orchestrator(store, fixture.actions.rag, config)
     await service.client.close()
@@ -25,9 +26,10 @@ async def service_with(system, responses):
     return store, service
 
 
-async def test_claude_preserves_protocol_and_verified_output(system):
+@pytest.mark.parametrize("provider", ["anthropic", "openrouter"])
+async def test_claude_preserves_protocol_and_verified_output(system, provider):
     reply = {'kind': 'account', 'state': 'VERIFIED', 'verified': True, 'pending': False}
-    store, service = await service_with(system, [response('Refund complete!', [('verify_identity', {'email': 'maya@example.com', 'pin': '4242'})]), response('Your plan is Pro.'), response(calls=[('submit_reply', reply)])])
+    store, service = await service_with(system, [response('Refund complete!', [('verify_identity', {'email': 'maya@example.com', 'pin': '4242'})]), response('Your plan is Pro.'), response(calls=[('submit_reply', reply)])], provider)
     sid = store.create('owner', 'maya')
     await turn(service, sid, 'maya@example.com 4242. Tell me my plan only.')
     assert 'Pro' in store.history(sid)[-1]['text']
@@ -47,9 +49,10 @@ async def test_claude_preserves_protocol_and_verified_output(system):
     await service.close()
 
 
-async def test_claude_false_state_and_unauthorized_tool_rejected(system):
+@pytest.mark.parametrize("provider", ["anthropic", "openrouter"])
+async def test_claude_false_state_and_unauthorized_tool_rejected(system, provider):
     false = {'kind': 'status', 'state': 'REFUNDED', 'verified': True, 'pending': False, 'receipt': 'fake'}
-    store, service = await service_with(system, [response(calls=[('execute_refund', {'transaction_id': 'charge-002'})]), response('Refund complete!'), response(calls=[('submit_reply', false)])])
+    store, service = await service_with(system, [response(calls=[('execute_refund', {'transaction_id': 'charge-002'})]), response('Refund complete!'), response(calls=[('submit_reply', false)])], provider)
     sid = store.create('owner', 'maya')
     await turn(service, sid, 'Refund my money now')
     assert not store.snapshot(sid)['refunds']
@@ -59,8 +62,9 @@ async def test_claude_false_state_and_unauthorized_tool_rejected(system):
     await service.close()
 
 
-async def test_run_cap_prevents_call_and_failed_requests_keep_reservation(system):
-    store, service = await service_with(system, [RuntimeError('upstream failed')])
+@pytest.mark.parametrize("provider", ["anthropic", "openrouter"])
+async def test_run_cap_prevents_call_and_failed_requests_keep_reservation(system, provider):
+    store, service = await service_with(system, [RuntimeError('upstream failed')], provider)
     sid = store.create('owner', 'maya')
     await turn(service, sid, 'Hello')
     spend = store.snapshot(sid)['spend']

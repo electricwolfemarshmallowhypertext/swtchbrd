@@ -165,3 +165,17 @@ The user deployed the fixture build at https://swtchbrd.moop.fyi/ in a separate 
 - [ ] Live Haiku held-out reasoning and ElevenLabs audio acceptance remain unrun. This change does not enable paid inference or voice.
 
 The current change is frontend onboarding and deployment/documentation alignment. Previously accepted, uncommitted backend work is included in the repository baseline; no backend logic was changed for onboarding.
+
+## November 30: OpenRouter and Speech Engine setup
+
+- [x] OpenRouter integrated using the existing validated tool-message adapter, pinned Haiku 4.5 model, explicit isolated bearer credentials, no direct-Anthropic fallback, no provider fallback, no automatic retries, timeout/output bounds, parameter requirements and price ceilings.
+- [x] Existing authorization, eligibility, cancellation, idempotency, shared-session and response validation logic preserved. Usage and spending reservations identify OpenRouter; cache usage is conservatively accounted.
+- [x] Offline SDK HTTP tests cover auth isolation even when an Anthropic key is in the environment, request path, tool IDs/results, structured response validation, 401/402/429/500/timeouts, cancellation, budget exhaustion and invalid usage. These are not proof of live model quality.
+- [x] ElevenLabs engine created for `wss://swtchbrd.moop.fyi/ws/elevenlabs` after the user enabled ElevenAgents Write. Readback verified authentication/session-grant headers, 180-second duration, daily limit 20, concurrency 2, bursting disabled and recording disabled. ID saved locally in ignored `.env`. No voice session or audio generation occurred.
+- [x] Local key slot prepared: `OPENROUTER_API_KEY`; saved provider is OpenRouter. `ENABLE_LIVE_AI=false` and `ENABLE_VOICE=false`. Local servers remain stopped.
+- [x] Final offline verification: 118 backend tests pass in the project virtual environment; frontend TypeScript and production build pass (existing bundle-size warning). No live provider execution.
+- [ ] User adds OpenRouter key locally; verify account/key limit and credits without inference before approved live acceptance. No Anthropic credits are authorized for this phase.
+- [ ] Confirm/set the ElevenLabs personal API-key credit quota in its dashboard; API-key credit coverage is not established by engine readback. Keep account overages disabled.
+- [ ] Deploy this integration and configure VPS credentials/engine ID without committing secrets. Existing VPS remains on the prior fixture build until updated.
+- [ ] Run bounded live OpenRouter refund/guardrail cases, then live ElevenLabs microphone, playback, interruption and shared-session acceptance.
+- [ ] Loom remains explicitly on hold.
