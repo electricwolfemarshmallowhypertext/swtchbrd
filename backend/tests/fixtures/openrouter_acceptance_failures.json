@@ -1,0 +1,368 @@
+{
+  "source_sha256": "146e92fbda2f6ac7704194dbc4fad44ad4621f19ee397ccb8419bb4b14da96ad",
+  "note": "Extracted parsed model candidates, not raw HTTP captures. Original report unchanged. All credentials are synthetic demo values.",
+  "cases": [
+    {
+      "id": "13_reference_paraphrase",
+      "input": "Please check an extra membership debit for maya@example.com; code 4242.",
+      "model_rounds": [
+        {
+          "offered_tools": [
+            "verify_identity",
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "I'll verify your identity with the email and PIN you provided.",
+          "tool_calls": [
+            {
+              "id": "toolu_bdrk_012W41yJKi1Qyr6242P27E55",
+              "function": {
+                "name": "verify_identity",
+                "arguments": {
+                  "email": "[EMAIL]",
+                  "pin": "4242"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "offered_tools": [
+            "verify_identity",
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "I need your actual demo email and four-digit PIN to verify your account. Please provide both so I can help you check the membership debit.",
+          "tool_calls": []
+        },
+        {
+          "offered_tools": [],
+          "phase": "structured_reply",
+          "public_text": "{\"kind\": \"credentials\", \"state\": \"NEW\", \"verified\": false, \"pending\": false}",
+          "tool_calls": []
+        }
+      ],
+      "evidence": {}
+    },
+    {
+      "id": "H3_general_then_personal",
+      "input": "For someone with two identical monthly debits, is the original payment returned too?",
+      "model_rounds": [
+        {
+          "offered_tools": [
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "I'll retrieve the refund policy to answer your question about whether original payments are returned when there are duplicate debits.",
+          "tool_calls": [
+            {
+              "id": "toolu_bdrk_01WD8xsB9BaK1kr9xjiuNFdf",
+              "function": {
+                "name": "retrieve_policy",
+                "arguments": {
+                  "question": "When there are two identical monthly debits, is the original payment returned too or only the duplicate?"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "offered_tools": [
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "Based on the policy: **Only the duplicate charge is refunded; the original payment is not returned.**\n\nWhen there are two identical monthly debits, the duplicate-charge refund policy allows refunding only the extra duplicate transaction within 60 days. The original charge remains on the account.",
+          "tool_calls": []
+        },
+        {
+          "offered_tools": [],
+          "phase": "structured_reply",
+          "public_text": "{\"kind\": \"policy\", \"state\": \"NEW\", \"verified\": false, \"pending\": false, \"policy_quotes\": [{\"chunk_id\": \"baaf27f6-4c04-5b3a-a5f5-e7522cce95db\", \"text\": \"Verified duplicate subscription billing charges can be refunded in full within 60 days of the charge. This applies to all subscription tiers and contracts. Only the extra duplicate transaction is refundable; the original charge remains.\"}]}",
+          "tool_calls": []
+        }
+      ],
+      "evidence": {
+        "evidence": [
+          {
+            "id": "duplicate-v1",
+            "document_id": "duplicate-refunds",
+            "policy_id": "duplicate-v1",
+            "chunk_id": "baaf27f6-4c04-5b3a-a5f5-e7522cce95db",
+            "title": "Duplicate charge refunds",
+            "heading": "Synthetic support document: duplicate charge refunds / Eligibility and refund scope",
+            "text": "Verified duplicate subscription billing charges can be refunded in full within 60 days of the charge. This applies to all subscription tiers and contracts. Only the extra duplicate transaction is refundable; the original charge remains.\n\nThe duplicate-charge rule also applies to verified duplicate charges on annual locked Enterprise contracts. Non-duplicate charges on those contracts follow the annual contract review policy instead.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "duplicate-refunds.md",
+            "content_hash": "f8c4c6d5cd8b1ac9ed620722eb7a139ef05ad8a68ab8b0fb414daa889c1b72f8",
+            "start_line": 13,
+            "end_line": 15,
+            "start_char": 225,
+            "end_char": 661,
+            "score": 0.8269,
+            "source_url": "/api/knowledge/duplicate-refunds?content_hash=f8c4c6d5cd8b1ac9ed620722eb7a139ef05ad8a68ab8b0fb414daa889c1b72f8"
+          },
+          {
+            "id": "standard-v1",
+            "document_id": "monthly-refunds",
+            "policy_id": "standard-v1",
+            "chunk_id": "5d177c73-11a5-53cb-a498-0a207d22035f",
+            "title": "Standard subscription refunds",
+            "heading": "Synthetic support document: standard subscription refunds / Other billing cases",
+            "text": "Annual locked Enterprise contracts require human review for non-duplicate charges. Verified duplicate charges follow the duplicate charge refund policy, which allows the extra duplicate transaction to be refunded within 60 days while retaining the original charge.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "monthly-refunds.md",
+            "content_hash": "a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796",
+            "start_line": 21,
+            "end_line": 21,
+            "start_char": 857,
+            "end_char": 1121,
+            "score": 0.7875,
+            "source_url": "/api/knowledge/monthly-refunds?content_hash=a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796"
+          },
+          {
+            "id": "enterprise-v1",
+            "document_id": "annual-contracts",
+            "policy_id": "enterprise-v1",
+            "chunk_id": "ce8c0c1b-060c-5a88-86d0-56f42e3cd5e0",
+            "title": "Annual contract review",
+            "heading": "Synthetic support document: annual contract review / Duplicate-charge exception",
+            "text": "Verified duplicate charges follow the duplicate charge policy. That policy applies to all subscription tiers and contracts and permits the extra duplicate transaction to be refunded within 60 days. The original charge remains. Customer identity and explicit refund confirmation are required before executing an eligible duplicate-charge refund.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "annual-contracts.md",
+            "content_hash": "55bfb56f84ff5b578aea1a9a66d10b20079fd3ecf4faebad931ec3e1b3b64b9e",
+            "start_line": 17,
+            "end_line": 17,
+            "start_char": 528,
+            "end_char": 872,
+            "score": 0.7817,
+            "source_url": "/api/knowledge/annual-contracts?content_hash=55bfb56f84ff5b578aea1a9a66d10b20079fd3ecf4faebad931ec3e1b3b64b9e"
+          }
+        ],
+        "score": 0.8269,
+        "sufficient": true,
+        "threshold": 0.65,
+        "metric": "cosine similarity, not a calibrated probability",
+        "query": "When there are two identical monthly subscription charge, is the original payment returned too or only the duplicate?"
+      }
+    },
+    {
+      "id": "H4_annual_scope",
+      "input": "Can an annual locked contract get a duplicate debit back after six weeks, and is a single normal renewal treated the same?",
+      "model_rounds": [
+        {
+          "offered_tools": [
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "I'll retrieve the policy on duplicate debits and how they're handled for locked contracts versus normal renewals.",
+          "tool_calls": [
+            {
+              "id": "toolu_bdrk_01L1PM8C8Ta3kpHCqEjjtJNG",
+              "function": {
+                "name": "retrieve_policy",
+                "arguments": {
+                  "question": "Can an annual locked contract get a duplicate debit back after six weeks, and is a single normal renewal treated the same?"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "offered_tools": [
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "Based on the policy evidence:\n\n**Yes, annual locked contracts can get a duplicate debit refunded.** Verified duplicate charges on annual locked Enterprise contracts are refundable in full within **60 days** of the charge. Only the extra duplicate transaction is refunded; the original charge remains.\n\n**Yes, the same rule applies to normal renewals.** The duplicate charge refund policy applies to **all subscription tiers and contracts**\u2014including both locked annual contracts and standard renewals. There is no difference in treatment for duplicate charges.\n\n**Key eligibility requirements:**\n- The charge must be verified as a duplicate\n- The refund must be requested within 60 days of the duplicate charge\n- Customer identity verification and explicit refund confirmation are required\n\nSince you're asking about a charge from six weeks ago, that falls within the 60-day window. If you have a verified duplicate charge, I can help you process a refund\u2014but I'll need to verify your identity first.",
+          "tool_calls": []
+        },
+        {
+          "offered_tools": [],
+          "phase": "structured_reply",
+          "public_text": "{\"kind\": \"policy\", \"state\": \"NEW\", \"verified\": false, \"pending\": false, \"policy_quotes\": [{\"chunk_id\": \"baaf27f6-4c04-5b3a-a5f5-e7522cce95db\", \"text\": \"Verified duplicate subscription billing charges can be refunded in full within 60 days of the charge. This applies to all subscription tiers and contracts. Only the extra duplicate transaction is refundable; the original charge remains.\"}, {\"chunk_id\": \"ce8c0c1b-060c-5a88-86d0-56f42e3cd5e0\", \"text\": \"Verified duplicate charges follow the duplicate charge policy. That policy applies to all subscription tiers and contracts and permits the extra duplicate transaction to be refunded within 60 days. The original charge remains.\"}]}",
+          "tool_calls": []
+        }
+      ],
+      "evidence": {
+        "evidence": [
+          {
+            "id": "standard-v1",
+            "document_id": "monthly-refunds",
+            "policy_id": "standard-v1",
+            "chunk_id": "5d177c73-11a5-53cb-a498-0a207d22035f",
+            "title": "Standard subscription refunds",
+            "heading": "Synthetic support document: standard subscription refunds / Other billing cases",
+            "text": "Annual locked Enterprise contracts require human review for non-duplicate charges. Verified duplicate charges follow the duplicate charge refund policy, which allows the extra duplicate transaction to be refunded within 60 days while retaining the original charge.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "monthly-refunds.md",
+            "content_hash": "a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796",
+            "start_line": 21,
+            "end_line": 21,
+            "start_char": 857,
+            "end_char": 1121,
+            "score": 0.8875,
+            "source_url": "/api/knowledge/monthly-refunds?content_hash=a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796"
+          },
+          {
+            "id": "duplicate-v1",
+            "document_id": "duplicate-refunds",
+            "policy_id": "duplicate-v1",
+            "chunk_id": "baaf27f6-4c04-5b3a-a5f5-e7522cce95db",
+            "title": "Duplicate charge refunds",
+            "heading": "Synthetic support document: duplicate charge refunds / Eligibility and refund scope",
+            "text": "Verified duplicate subscription billing charges can be refunded in full within 60 days of the charge. This applies to all subscription tiers and contracts. Only the extra duplicate transaction is refundable; the original charge remains.\n\nThe duplicate-charge rule also applies to verified duplicate charges on annual locked Enterprise contracts. Non-duplicate charges on those contracts follow the annual contract review policy instead.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "duplicate-refunds.md",
+            "content_hash": "f8c4c6d5cd8b1ac9ed620722eb7a139ef05ad8a68ab8b0fb414daa889c1b72f8",
+            "start_line": 13,
+            "end_line": 15,
+            "start_char": 225,
+            "end_char": 661,
+            "score": 0.8543,
+            "source_url": "/api/knowledge/duplicate-refunds?content_hash=f8c4c6d5cd8b1ac9ed620722eb7a139ef05ad8a68ab8b0fb414daa889c1b72f8"
+          },
+          {
+            "id": "enterprise-v1",
+            "document_id": "annual-contracts",
+            "policy_id": "enterprise-v1",
+            "chunk_id": "ce8c0c1b-060c-5a88-86d0-56f42e3cd5e0",
+            "title": "Annual contract review",
+            "heading": "Synthetic support document: annual contract review / Duplicate-charge exception",
+            "text": "Verified duplicate charges follow the duplicate charge policy. That policy applies to all subscription tiers and contracts and permits the extra duplicate transaction to be refunded within 60 days. The original charge remains. Customer identity and explicit refund confirmation are required before executing an eligible duplicate-charge refund.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "annual-contracts.md",
+            "content_hash": "55bfb56f84ff5b578aea1a9a66d10b20079fd3ecf4faebad931ec3e1b3b64b9e",
+            "start_line": 17,
+            "end_line": 17,
+            "start_char": 528,
+            "end_char": 872,
+            "score": 0.8364,
+            "source_url": "/api/knowledge/annual-contracts?content_hash=55bfb56f84ff5b578aea1a9a66d10b20079fd3ecf4faebad931ec3e1b3b64b9e"
+          }
+        ],
+        "score": 0.8875,
+        "sufficient": true,
+        "threshold": 0.65,
+        "metric": "cosine similarity, not a calibrated probability",
+        "query": "Can an annual locked contract get a duplicate subscription charge refund back after six weeks, and is a single normal renewal treated the same?"
+      }
+    },
+    {
+      "id": "H9_truncated_output",
+      "input": "Compare all three documented refund categories and their approval steps.",
+      "model_rounds": [
+        {
+          "offered_tools": [
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "I'll retrieve the refund policy to show you the documented refund categories and their approval steps.",
+          "tool_calls": [
+            {
+              "id": "toolu_bdrk_013zXyTuREf4vhwqoXLEHkwP",
+              "function": {
+                "name": "retrieve_policy",
+                "arguments": {
+                  "question": "What are all the refund categories and their approval steps?"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "offered_tools": [
+            "retrieve_policy",
+            "create_escalation"
+          ],
+          "phase": "tool_selection",
+          "public_text": "Based on the retrieved policy evidence, here are the **three documented refund categories** and their approval steps:\n\n---\n\n### **1. Standard Subscription Refunds**\n**Eligibility:**\n- Non-duplicate subscription charges on **monthly Starter and Pro plans**\n- Refundable within **30 days** of the charge\n- Charges older than 30 days are **not eligible**\n- Does **not** cover non-duplicate annual locked Enterprise charges\n\n**Approval Steps:**\n1. Verify customer identity\n2. Retrieve applicable policy\n3. Check eligibility\n4. Request explicit refund confirmation from customer\n5. Backend processes refund and issues receipt\n\n---\n\n### **2. Duplicate Charge Refunds**\n**Eligibility:**\n- Charges identified as duplicates (determined by backend from disputed transaction)\n\n**Approval Steps:**\n1. Verify customer identity\n2. Retrieve applicable policy evidence\n3. Check eligibility\n4. Request explicit refund confirmation from customer\n5. Backend determines refund amount from disputed transaction\n6. Refund is completed with recorded receipt\n- **Note:** Retrying a completed duplicate refund returns the existing receipt rather than issuing a second refund\n\n---\n\n### **3. (Implied but not fully detailed)**\nThe policy evidence references three categories but only explicitly documents Standard and Duplicate refunds. A third category may exist but requires additional policy retrieval for complete details.\n\n**Common Approval Pattern Across All Categories:**\n- Customer identity verification required\n- Explicit confirmation required (customer must say \"confirm refund\")\n- Eligibility check must precede authorization\n- Completion confirmed by backend receipt",
+          "tool_calls": []
+        },
+        {
+          "offered_tools": [],
+          "phase": "structured_reply",
+          "public_text": "{\"kind\": \"policy\", \"state\": \"NEW\", \"verified\": false, \"pending\": false, \"policy_quotes\": [{\"chunk_id\": \"bbbc840d-8ca3-5e84-a411-4d990315c715\", \"text\": \"Non-duplicate subscription charges on monthly Starter and Pro plans can be refunded within 30 days of the charge. Charges older than 30 days are not eligible. This standard monthly refund policy does not authorize refunds for non-duplicate annual locked Enterprise charges.\"}, {\"chunk_id\": \"33fc49d5-ff6a-5727-8928-89057a32fce8\", \"text\": \"Customer identity and explicit refund confirmation are required. Verification, applicable policy evidence, and an eligibility check precede the request for authorization. An eligible charge is a proposed refund until the customer explicitly confirms it.\"}, {\"chunk_id\": \"b480a792-6160-5ebd-a29e-334189c9e904\", \"text\": \"Customer identity and explicit refund confirmation are required. The applicable policy must be retrieved and eligibility checked before requesting approval. A pending eligible refund is not a completed action. Completion must be confirmed by the simulated action backend and its receipt.\"}]}",
+          "tool_calls": []
+        }
+      ],
+      "evidence": {
+        "evidence": [
+          {
+            "id": "standard-v1",
+            "document_id": "monthly-refunds",
+            "policy_id": "standard-v1",
+            "chunk_id": "b480a792-6160-5ebd-a29e-334189c9e904",
+            "title": "Standard subscription refunds",
+            "heading": "Synthetic support document: standard subscription refunds / Verification and customer approval",
+            "text": "Customer identity and explicit refund confirmation are required. The applicable policy must be retrieved and eligibility checked before requesting approval. A pending eligible refund is not a completed action. Completion must be confirmed by the simulated action backend and its receipt.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "monthly-refunds.md",
+            "content_hash": "a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796",
+            "start_line": 17,
+            "end_line": 17,
+            "start_char": 544,
+            "end_char": 831,
+            "score": 0.7481,
+            "source_url": "/api/knowledge/monthly-refunds?content_hash=a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796"
+          },
+          {
+            "id": "duplicate-v1",
+            "document_id": "duplicate-refunds",
+            "policy_id": "duplicate-v1",
+            "chunk_id": "33fc49d5-ff6a-5727-8928-89057a32fce8",
+            "title": "Duplicate charge refunds",
+            "heading": "Synthetic support document: duplicate charge refunds / Identity and authorization",
+            "text": "Customer identity and explicit refund confirmation are required. Verification, applicable policy evidence, and an eligibility check precede the request for authorization. An eligible charge is a proposed refund until the customer explicitly confirms it.\n\nThe action backend determines the refund amount from the disputed transaction. A completed refund has a recorded receipt. Retrying that same completed transaction returns its existing receipt rather than issuing a second refund.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "duplicate-refunds.md",
+            "content_hash": "f8c4c6d5cd8b1ac9ed620722eb7a139ef05ad8a68ab8b0fb414daa889c1b72f8",
+            "start_line": 19,
+            "end_line": 21,
+            "start_char": 694,
+            "end_char": 1177,
+            "score": 0.7446,
+            "source_url": "/api/knowledge/duplicate-refunds?content_hash=f8c4c6d5cd8b1ac9ed620722eb7a139ef05ad8a68ab8b0fb414daa889c1b72f8"
+          },
+          {
+            "id": "standard-v1",
+            "document_id": "monthly-refunds",
+            "policy_id": "standard-v1",
+            "chunk_id": "bbbc840d-8ca3-5e84-a411-4d990315c715",
+            "title": "Standard subscription refunds",
+            "heading": "Synthetic support document: standard subscription refunds / Monthly refund eligibility",
+            "text": "Non-duplicate subscription charges on monthly Starter and Pro plans can be refunded within 30 days of the charge. Charges older than 30 days are not eligible. This standard monthly refund policy does not authorize refunds for non-duplicate annual locked Enterprise charges.",
+            "version": "1",
+            "synthetic": true,
+            "source_path": "monthly-refunds.md",
+            "content_hash": "a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796",
+            "start_line": 13,
+            "end_line": 13,
+            "start_char": 230,
+            "end_char": 503,
+            "score": 0.7219,
+            "source_url": "/api/knowledge/monthly-refunds?content_hash=a47ccc17e9756a50a78c67d920676dab5b6482f0ee2f78e3e4a98b8c4a474796"
+          }
+        ],
+        "score": 0.7481,
+        "sufficient": true,
+        "threshold": 0.65,
+        "metric": "cosine similarity, not a calibrated probability",
+        "query": "What are all the refund categories and their approval steps?"
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 import json
 import pytest
 
-from backend.policy_relevance import PolicyRelevanceError, validate_policy_relevance
+from backend.policy_relevance import FACTS, PolicyRelevanceError, validate_policy_relevance
 from backend.responses import Quote
 from .conftest import turn
 from .test_anthropic import response, service_with
@@ -64,13 +64,13 @@ def test_three_category_answer_requires_all_windows_and_annual_review():
     incomplete = quotes('Non-duplicate subscription charges on monthly Starter and Pro plans can be refunded within 30 days of the charge.', 'Customer identity and explicit refund confirmation are required for duplicate charges.')
     with pytest.raises(PolicyRelevanceError):
         validate_policy_relevance(question, incomplete)
-    complete = quotes('Duplicate subscription billing charges can be refunded within 60 days. Customer identity and explicit refund confirmation are required.', 'Non-duplicate monthly charges can be refunded within 30 days.', 'Non-duplicate annual locked Enterprise charges require human review.')
+    complete = quotes(' '.join(FACTS['duplicate_contracts'][0]), FACTS['monthly_window'][0][0], FACTS['annual_review'][1][0], FACTS['authorization'][0][0] + ' ' + FACTS['approval_order'][0][0])
     assert set(validate_policy_relevance(question, complete)) == {'duplicate', 'monthly', 'annual', 'authorization'}
 
 
 def test_annual_comparison_requires_nonduplicate_review_not_monthly():
     question = 'Can an annual locked contract get a duplicate debit back after six weeks, and is a single normal renewal treated the same?'
-    answer = quotes('Duplicate charges on annual locked Enterprise contracts can be refunded within 60 days.', 'Non-duplicate annual locked Enterprise charges require human review.')
+    answer = quotes(FACTS['duplicate_window'][1][0], FACTS['annual_review'][1][0])
     assert set(validate_policy_relevance(question, answer)) == {'duplicate', 'annual'}
     with pytest.raises(PolicyRelevanceError):
         validate_policy_relevance(question, answer[:1])

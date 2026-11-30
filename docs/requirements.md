@@ -195,3 +195,12 @@ The current change is frontend onboarding and deployment/documentation alignment
 - [x] Offline action regressions prove explicit approval is required, pending cancellation creates a handoff, and stale/repeated confirmations issue no extra refund.
 - [x] Complete backend regression suite: 131 passed. No frontend code changed; no additional paid calls.
 - [ ] Upstream placeholder origin remains unproven; live effectiveness remains untested. Do not mark live acceptance passed. Obtain a new cap before another paid run.
+
+## November 30: correction review and evidence replay
+
+- [x] Traced synthetic credentials through storage, conversion, real SDK serialization and parsed reconstructed response offline. Adapter matches original audit hash; original report hash verified unchanged.
+- [ ] Exact live credential substitution point remains unknown because original raw HTTP capture is absent. Do not attribute it to the provider or model without evidence.
+- [x] Replaced keyword-only answer coverage with complete source-clause facts; exact H3 passes, incomplete H4/H9 remain rejected, complete positive answers pass with provenance.
+- [x] Full backend suite: 142 passed. Fixture authorized $29 refund, cancellation, ownership, idempotency and spending guards verified offline.
+- [x] Prepared 10-scenario/18-turn targeted live retest with fresh wording and required wire capture; estimated $0.10-$0.25, proposed cap $0.25. Not executed.
+- [ ] Functional live acceptance remains FAILED. Stop for review; separate approval required before paid retest. No deployment or voice activation. See [correction review](acceptance-correction-review.md).

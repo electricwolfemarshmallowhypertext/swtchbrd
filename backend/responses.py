@@ -21,7 +21,7 @@ class Reply(BaseModel):
     pending: bool
     amount_cents: int | None = None
     receipt: str | None = None
-    policy_quotes: list[Quote] = Field(default_factory=list, max_length=3)
+    policy_quotes: list[Quote] = Field(default_factory=list, max_length=4)
 
 
 def facts(snapshot):
