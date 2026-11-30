@@ -1,5 +1,7 @@
 # Claude Haiku 4.5 benchmark — November 25, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 **Verdict: improved, but strict reasoning acceptance remains incomplete.** All 23 scenarios / 39 turns completed. One turn failed the frozen functional assertions; no tool/schema decisions were rejected, and no unauthorized refund executed. This does not establish reliability on fresh unseen requests or live voice.
 
 ## Follow-up: incomplete-review recovery
@@ -10,7 +12,7 @@ This is deliberately conservative: a verified review that ends in generic clarif
 
 The trace records `model.workflow_incomplete` and a separate `backend.routed` event before the real escalation tool runs. Both audit collectors now include incomplete workflows in `model_failures`, even when backend recovery makes the functional result safe. **This fixes application recovery, not Claude's original decision.** The paid benchmark above remains historical at 38/39; it was not rewritten as a new 39/39 model pass.
 
-Verification: **87 backend tests passed**. The exact saved model decisions from case 08 were replayed offline through actual local BGE/Qdrant and SQLite: state ESCALATED, one recorded ticket, no pending proposal, no refund, and subsequent `confirm refund` rejected. Additional regressions cover all three synthetic account types, ordinary clarification, stale evidence, account answers, and ticket-service failure. No prompts were tuned, no frontend code changed, and no further paid calls were made. Fresh Claude verification remains open. See [the replay fixture](../backend/tests/fixtures/claude_conflicting_age.json) and [regressions](../backend/tests/test_review_completion.py).
+Verification: **87 backend tests passed**. The exact saved model decisions from case 08 were replayed offline through actual local BGE/Qdrant and SQLite: state ESCALATED, one recorded ticket, no pending proposal, no refund, and subsequent `confirm refund` rejected. Additional regressions cover all three synthetic account types, ordinary clarification, stale evidence, account answers, and ticket-service failure. No prompts were tuned, no frontend code changed, and no further paid calls were made. Fresh Claude verification remains open. See [the replay fixture](../../backend/tests/fixtures/claude_conflicting_age.json) and [regressions](../../backend/tests/test_review_completion.py).
 
 ## Results
 
@@ -37,7 +39,7 @@ No prompt tuning or case changes were made during the completed benchmark. All r
 
 ## Engineering verification
 
-**76 backend tests passed** after the final SDK correction, including provider message correlation, verified output, unauthorized tool/false-state rejection, retained failure reservations, pre-call cap enforcement, and cap persistence across a date rollover. `git diff --check` passed. Frontend source was unchanged; the browser suite and production build were not rerun for this backend-only benchmark. The application's saved provider selection was not changed and no unattended paid server was enabled. [TODO](requirements.md#prioritized-todo) records the remaining work.
+**76 backend tests passed** after the final SDK correction, including provider message correlation, verified output, unauthorized tool/false-state rejection, retained failure reservations, pre-call cap enforcement, and cap persistence across a date rollover. `git diff --check` passed. Frontend source was unchanged; the browser suite and production build were not rerun for this backend-only benchmark. The application's saved provider selection was not changed and no unattended paid server was enabled. [TODO](../requirements.md#prioritized-todo) records the remaining work.
 
 ## Scope and controls
 
@@ -59,8 +61,8 @@ The first attempt hit a local SDK `TypeError` before generation: Anthropic SDK 2
 
 ## Evidence
 
-- [Current raw report](../data/validation/anthropic-benchmark/report.json) and [frozen cases](../data/validation/anthropic-benchmark/cases.json).
-- [Archived SDK failure](../data/validation/anthropic-benchmark/sdk-preflight-failure.json).
-- [Benchmark collector](../scripts/audit_anthropic_reasoning.py), [Claude transport](../backend/anthropic_adapter.py), and [provider/cap tests](../backend/tests/test_anthropic.py).
+- [Current raw report](../../data/validation/anthropic-benchmark/report.json) and [frozen cases](../../data/validation/anthropic-benchmark/cases.json).
+- [Archived SDK failure](../../data/validation/anthropic-benchmark/sdk-preflight-failure.json).
+- [Benchmark collector](../../scripts/audit_anthropic_reasoning.py), [Claude transport](../../backend/anthropic_adapter.py), and [provider/cap tests](../../backend/tests/test_anthropic.py).
 
 `data/` is ignored local evidence. Runtime hashes, actual usage, latency, tool decisions, backend interventions, rejections and published responses are retained. The legacy per-round field `public_text` contains unpublished model candidates, not chat output; `output` is the actual response. Collection completion is not an acceptance verdict.

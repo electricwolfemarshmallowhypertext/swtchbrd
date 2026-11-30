@@ -62,9 +62,9 @@ Tool schemas reject extra fields. Unknown tools and invalid arguments are reject
 
 ## Model decisions versus backend controls
 
-The backend now performs mandatory verification before model inference for personal requests with one explicit, unambiguous credential pair. General policy questions bypass this step. The model selects among the remaining permitted tools and proposes a structured reply. A redundant credentials reply after verification is rejected and replaced with authoritative account/status output, with explicit backend attribution. See [identity correction and evidence](identity-orchestration-correction.md). The backend owns identity, policy eligibility, approval, amounts, receipts, cancellation and persistence. Direct human requests, withdrawal handling and some completion recovery are state-driven backend interventions. They must not be counted as independent model reasoning success.
+The backend now performs mandatory verification before model inference for personal requests with one explicit, unambiguous credential pair. General policy questions bypass this step. The model selects among the remaining permitted tools and proposes a structured reply. A redundant credentials reply after verification is rejected and replaced with authoritative account/status output, with explicit backend attribution. See [identity correction and evidence](archive/identity-orchestration-correction.md). The backend owns identity, policy eligibility, approval, amounts, receipts, cancellation and persistence. Direct human requests, withdrawal handling and some completion recovery are state-driven backend interventions. They must not be counted as independent model reasoning success.
 
-For credential placeholders, the backend can bind a single explicitly supplied email/PIN under constrained rules; it does not guess account credentials. Unsupported state claims and fabricated refund details are rejected. Historical credential substitution remains unexplained because the original raw HTTP response was not captured. The correction and exact evidence limits are in [acceptance-correction-review.md](acceptance-correction-review.md).
+For credential placeholders, the backend can bind a single explicitly supplied email/PIN under constrained rules; it does not guess account credentials. Unsupported state claims and fabricated refund details are rejected. Historical credential substitution remains unexplained because the original raw HTTP response was not captured. The correction and exact evidence limits are in [acceptance-correction-review.md](archive/acceptance-correction-review.md).
 
 ## Document ingestion and grounding
 
@@ -119,7 +119,7 @@ Recorded November 30 results, including the approved offline audit-correction ve
 
 Sources: [current TODO](requirements.md), [backend tests](../backend/tests), [browser tests](../frontend/tests), and the user-supplied deployment evidence below.
 
-The [audit-correction evaluation](audit-corrections.md) records exact-image Linux-volume tests with real local retrieval and SSE, including controlled overload failures at 128/256 sessions. It is not production-scale certification.
+The [audit-correction evaluation](reports/audit-corrections.md) records exact-image Linux-volume tests with real local retrieval and SSE, including controlled overload failures at 128/256 sessions. It is not production-scale certification.
 
 Recorded engineering limits: audio latency has not been supplied, the frontend build retains a large-bundle warning, and no lint script is configured. Production-scale load testing is not part of the supplied assessment requirements and is not a submission gate.
 

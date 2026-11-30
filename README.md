@@ -1,6 +1,6 @@
 # swtchbrd
 
-[Technical architecture](docs/architecture.md) · [Setup and operations](docs/operations.md) · [Open the demo](https://swtchbrd.moop.fyi/)
+[Technical architecture](docs/architecture.md) · [Documentation](docs/README.md) · [Setup and operations](docs/operations.md) · [Open the demo](https://swtchbrd.moop.fyi/)
 
 Voice. Chat. Action.
 
@@ -39,8 +39,20 @@ The backend controls authorization and action outcomes. A model response cannot 
 
 Read the [technical architecture](docs/architecture.md) for the exact tools, streaming behavior, chunking choices, and engineering trade-offs.
 
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [backend](backend/) | FastAPI application, orchestration, tools and backend tests |
+| [frontend](frontend/) | React interface and browser tests |
+| [knowledge](knowledge/) | Labeled synthetic support policies |
+| [scripts](scripts/README.md) | Setup, maintenance and evaluation tools |
+| [docs](docs/README.md) | Current guides, engineering reports, licensing and historical records |
+
+Build configuration, dependency manifests and the project license remain at the repository root.
+
 ## License
 
 Copyright © 2026 Antiparty, Inc. All rights reserved. SWTCHBRD is proprietary software. Public availability does not grant an open-source license. See [LICENSE](LICENSE) for the terms, including the applicable-law and GitHub Terms of Service exceptions.
 
-Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [license audit and ownership-verification limits](docs/license-audit.md).
+Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [license audit and ownership-verification limits](docs/legal/license-audit.md).

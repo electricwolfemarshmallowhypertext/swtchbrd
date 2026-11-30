@@ -1,5 +1,7 @@
 # Local demo walkthrough
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 The supplied brief requests a 3–5 minute Loom screen + webcam walkthrough, including chat, voice interruption, tool execution, RAG and guardrails. The user is handling the recording. This draft is not evidence that untested live features work. Use a new session for each account case. Live inference and voice remain disabled; do not perform paid steps without separate approval.
 
 1. **Eligible refund.** Choose Maya, start a session, ask about a duplicate charge, and provide `maya@example.com 4242`. Show the three completed tools in the activity timeline. Open policy evidence. Confirm the refund and show the receipt. Explain that the refund is simulated.

@@ -1,10 +1,12 @@
 # Corrected OpenRouter retest — November 30, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 **Functional acceptance: FAILED.** User explicitly authorized this run with a $0.25 maximum and prohibited voice activation. No deployment or public-provider activation occurred. Local enable flags remained false.
 
 ## Execution and cost
 
-- Frozen plan: [10 scenarios / 18 turns](../scripts/openrouter_targeted_retest.json), all executed.
+- Frozen plan: [10 scenarios / 18 turns](../../scripts/scenarios/openrouter_targeted_retest.json), all executed.
 - Provider/model: OpenRouter, `anthropic/claude-haiku-4.5`.
 - 35 actual model requests, zero SDK retries; isolated SQLite ledger with daily/session/lifetime run limits each $0.25.
 - Recorded application usage estimate and settled reservation total: **$0.097986**. All recorded calls settled; no outstanding retained reservation in this run.

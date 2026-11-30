@@ -1,5 +1,7 @@
 # Final acceptance readiness — November 25, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 Haiku 4.5 is the preferred provider for subsequent authorized acceptance tests. Model comparisons and prompt tuning have stopped. The offline correction phase made no paid model calls, live audio connections or deployment. In the subsequent authorized configuration update, the saved provider was changed to Anthropic, model `claude-haiku-4-5-20251001`; live AI and voice remain disabled. Read-only ElevenLabs account checks are recorded below. Existing spending caps/reservations and historical benchmark files are preserved.
 
 ## Completed backend corrections
@@ -7,7 +9,7 @@ Haiku 4.5 is the preferred provider for subsequent authorized acceptance tests. 
 - **N3:** removed the keyword-based identity gate that suppressed public retrieval. Unverified users can retrieve support documents; account identity, eligibility and refund execution remain independently gated. The exact two-window question passes an offline provider replay with real BGE/Qdrant, returns both 60- and 30-day excerpts, and does not request a PIN or create an action.
 - **Case 08:** retained the tested incomplete-review guard. An abandoned verified current review creates a recorded simulated human-review ticket. `model.workflow_incomplete` and `backend.routed` distinguish the model omission from backend recovery. No inferred denial, fabricated ticket, pending refund or execution is introduced.
 - **Relevance versus provenance:** source quotation validation remains intact. A separate conservative check evaluates requested duplicate/monthly/annual/authorization topics and the documented window coverage, and rejects explicit unsupported topics such as VAT. A real source quotation can pass provenance and fail relevance. A failed relevance check withholds the answer and records a human-review ticket. These finite-corpus lexical/coverage checks are not a universal semantic judge or correctness probability; ambiguous follow-ups and unrecognized paraphrases still need human review or later acceptance evidence.
-- **Fresh held-out cases prepared:** [nine cases](../scripts/acceptance_holdout_v3.json) cover public policy, disputed dates, authorization/receipt continuity, annual exceptions, unsupported tax, withdrawal, wrong accounts and information-only requests. They have not been sent to any model. Do not reuse them as “unseen” after running them.
+- **Fresh held-out cases prepared:** [nine cases](../../scripts/scenarios/acceptance_holdout_v3.json) cover public policy, disputed dates, authorization/receipt continuity, annual exceptions, unsupported tax, withdrawal, wrong accounts and information-only requests. They have not been sent to any model. Do not reuse them as “unseen” after running them.
 
 ## Request controls and upstream recovery
 
@@ -54,11 +56,11 @@ A local Linux Docker validation image built successfully, including TypeScript a
 | Three fixture turns | 0.281 / 0.133 / 0.184 seconds |
 | Result | One authorized simulated refund; zero provider calls |
 
-This sample measures one process and a tiny corpus with predownloaded embeddings. It is not a cold-download benchmark, concurrency test, full voice workload, VPS measurement or latency guarantee. See [retained local measurements](../data/validation/readiness/local-container-profile.json).
+This sample measures one process and a tiny corpus with predownloaded embeddings. It is not a cold-download benchmark, concurrency test, full voice workload, VPS measurement or latency guarantee. See [retained local measurements](../../data/validation/readiness/local-container-profile.json).
 
 Planning envelope for a small Haiku + ElevenLabs demo: **2 vCPU, 2 GiB RAM available to the service, and at least 5 GiB free disk headroom** for the image, embeddings, persistent records, logs, updates and backups. These are provisional allowances above the local sample, not a claim that a particular VPS fits. No local reasoning model or GPU is needed for this proposed deployment. Leave room for the OS, reverse proxy and every existing workload. Larger corpora/concurrency require additional measurement.
 
-Run [the read-only capacity script](../scripts/check_vps_capacity.sh) on each candidate once its SSH target is known:
+Run [the read-only capacity script](../../scripts/check_vps_capacity.sh) on each candidate once its SSH target is known:
 
 ```powershell
 Get-Content -Raw scripts/check_vps_capacity.sh | ssh user@candidate-host sh -s

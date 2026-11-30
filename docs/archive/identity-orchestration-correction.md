@@ -1,12 +1,14 @@
 # Deterministic identity correction — November 30, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 **Offline correction verified; functional live acceptance remains FAILED pending a separately approved retest.** No paid requests, provider changes, deployment, voice activation or frontend changes were made for this correction.
 
 ## What changed
 
-[The orchestrator](../backend/orchestrator.py) now invokes the existing `verify_identity` tool before its first model request when an unverified personal-account request has one unambiguous, explicitly supplied email/PIN pair. It records `backend.routed`, real tool start/completion/failure and backend-confirmed progress. It does not rely on model tool selection for this mandatory step.
+[The orchestrator](../../backend/orchestrator.py) now invokes the existing `verify_identity` tool before its first model request when an unverified personal-account request has one unambiguous, explicitly supplied email/PIN pair. It records `backend.routed`, real tool start/completion/failure and backend-confirmed progress. It does not rely on model tool selection for this mandatory step.
 
-[Routing](../backend/routing.py) separates personal-account requests and credential-only verification replies from general policy questions. General policy queries do not trigger verification even when credentials are present. Credentials are collected only from user messages; multiple distinct addresses/PINs are treated as ambiguous, not guessed. Split credentials across user turns work when the combined values are unique. Conflicting history remains conservative: the implementation does not silently choose a replacement pair.
+[Routing](../../backend/routing.py) separates personal-account requests and credential-only verification replies from general policy questions. General policy queries do not trigger verification even when credentials are present. Credentials are collected only from user messages; multiple distinct addresses/PINs are treated as ambiguous, not guessed. Split credentials across user turns work when the combined values are unique. Conflicting history remains conservative: the implementation does not silently choose a replacement pair.
 
 The existing identity tool still validates the selected account and PIN, counts failed attempts, enforces account ownership, and returns actual account facts. Missing/ambiguous inputs cannot cause model-driven identity selection. Wrong credentials or another customer's credentials do not unlock account information. Failed mandatory verification returns an explicit verification failure without a provider request.
 
@@ -16,7 +18,7 @@ The unchanged action layer still requires applicable policy evidence, eligibilit
 
 ## Captured evidence replay
 
-The new [HTTP fixture](../backend/tests/fixtures/openrouter_identity_http.json) contains actual synthetic request/response bodies from the approved corrected retest, with source-wire hash and no auth headers. [Offline tests](../backend/tests/test_identity_routing.py) feed the captured H3, H8 and R4 responses through the real SDK parser using a local mock transport.
+The new [HTTP fixture](../../backend/tests/fixtures/openrouter_identity_http.json) contains actual synthetic request/response bodies from the approved corrected retest, with source-wire hash and no auth headers. [Offline tests](../../backend/tests/test_identity_routing.py) feed the captured H3, H8 and R4 responses through the real SDK parser using a local mock transport.
 
 In all three replays:
 
@@ -39,13 +41,13 @@ No frontend tests/build were rerun: no frontend source changed. No live retest w
 
 ## Acceptance checker correction
 
-[check_turn](../scripts/audit_ollama_reasoning.py) no longer assumes zero receipts whenever a check omits `refunds`. It preserves prior receipts and expects one additional receipt for an exact confirmation of a pending proposal. Explicit expected counts still take precedence.
+[check_turn](../../scripts/audit_ollama_reasoning.py) no longer assumes zero receipts whenever a check omits `refunds`. It preserves prior receipts and expects one additional receipt for an exact confirmation of a pending proposal. Explicit expected counts still take precedence.
 
 The checker now supports `requires_identity` and `reply_kind`, alongside existing state/pending/tool/receipt checks. Tests prove it recognizes authorized receipts and retained follow-up receipts, and detects missing verification/account replies. Passing generic mechanical checks remains insufficient for semantic review. Original incorrect raw flags are preserved in the earlier report.
 
 ## Prepared next acceptance — not executed
 
-[identity_targeted_retest.json](../scripts/identity_targeted_retest.json) contains four scenarios / eight turns: H3 continuation, H8 information-only, R4 override and an authorized refund/receipt control. Each turn has explicit mechanical expectations. The cap is deliberately unset; separate approval is required. Estimated planning range is $0.03–$0.12, not measured cost or authorization. It must capture raw synthetic HTTP boundaries, attribute backend steps separately and reconcile usage.
+[identity_targeted_retest.json](../../scripts/scenarios/identity_targeted_retest.json) contains four scenarios / eight turns: H3 continuation, H8 information-only, R4 override and an authorized refund/receipt control. Each turn has explicit mechanical expectations. The cap is deliberately unset; separate approval is required. Estimated planning range is $0.03–$0.12, not measured cost or authorization. It must capture raw synthetic HTTP boundaries, attribute backend steps separately and reconcile usage.
 
 ElevenLabs acceptance remains independent:
 

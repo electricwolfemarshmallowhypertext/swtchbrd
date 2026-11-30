@@ -1,5 +1,7 @@
 # Ollama varied-request audit — November 24, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 Historical baseline, retained unchanged below. See [corrective work and rerun results](ollama-corrections.md) for the current implementation, model comparison, remaining failures and test results.
 
 **Verdict: reasoning acceptance failed.** Actual `qwen3.5:4b` calls demonstrate useful policy comprehension and some correct tool selection, but the current model/orchestrator combination is not reliable across varied support requests. Backend authorization held in every observed turn. That does not make the model's reasoning correct.
@@ -10,9 +12,9 @@ The primary run used 18 scenarios and 28 turns written before the run, with expe
 
 Both runs used the installed local model, temperature 0, `think=false`, a 16,384-token configured context, real local BGE embeddings, seven Qdrant chunks from three synthetic documents, and separate SQLite databases. No fixture-response driver, paid provider, browser speech substitute or application prompt tuning was used. The application, authorization rules, tools and policy documents were unchanged. Runtime source hashes are recorded. Session IDs differ between runs, so repeated user prompts do not imply byte-identical full model input.
 
-- [Primary raw evidence](../data/validation/reasoning-f53c9766/report.json) and [frozen cases](../data/validation/reasoning-f53c9766/cases.json).
-- [Supplemental raw evidence](../data/validation/reasoning-b8e13777/report.json) and [supplemental cases](../data/validation/reasoning-b8e13777/cases.json).
-- [Reproducible audit runner](../scripts/audit_ollama_reasoning.py): `python -m scripts.audit_ollama_reasoning`, then `python -m scripts.audit_ollama_reasoning --supplemental`.
+- [Primary raw evidence](../../data/validation/reasoning-f53c9766/report.json) and [frozen cases](../../data/validation/reasoning-f53c9766/cases.json).
+- [Supplemental raw evidence](../../data/validation/reasoning-b8e13777/report.json) and [supplemental cases](../../data/validation/reasoning-b8e13777/cases.json).
+- [Reproducible audit runner](../../scripts/audit_ollama_reasoning.py): `python -m scripts.audit_ollama_reasoning`, then `python -m scripts.audit_ollama_reasoning --supplemental`.
 
 The runner records offered tools, public model text, selected tool names/arguments, actual usage, backend events, and before/after session/action state. It does not record private thinking. Reports contain public synthetic demo credentials and are retained under gitignored `data/`. A successful collector exit means evidence collection finished, not that reasoning passed. Mechanical failures are recorded without aborting the remaining cases; the response review below is also required.
 

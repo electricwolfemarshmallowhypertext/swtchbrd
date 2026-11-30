@@ -2,7 +2,7 @@
 
 **Historical baseline.** The findings and original measurements below are preserved. For implemented corrections and the final repeat evaluation, see [audit corrections](audit-corrections.md).
 
-November 30, 2026. Evaluation only; application code and production data were not changed. No paid API calls and no public VPS tests. User-confirmed live voice and the deployed authorized refund remain separate evidence in the [technical overview](architecture.md#user-supplied-deployed-refund-evidence).
+November 30, 2026. Evaluation only; application code and production data were not changed. No paid API calls and no public VPS tests. User-confirmed live voice and the deployed authorized refund remain separate evidence in the [technical overview](../architecture.md#user-supplied-deployed-refund-evidence).
 
 ## Result
 
@@ -14,7 +14,7 @@ Authorization, same-session refund idempotency, ownership checks, concurrent bud
 
 - Docker Desktop Linux engine on the local Windows host; one Uvicorn worker, 1 CPU quota, 2 GiB memory and swap ceiling, 256 PID ceiling, network disabled, no published ports.
 - SQLite on a dedicated named **Linux Docker volume**, separate from all production and normal local app data. Backend/scripts mounted read-only; repository root and `.env` were not mounted.
-- Cached image `swtchbrd:readiness`, exact image ID and application file hashes in the [execution evidence](evidence/production-reliability-20261130.json). Current backend source was mounted over the cached image. This was not a fresh production image build.
+- Cached image `swtchbrd:readiness`, exact image ID and application file hashes in the [execution evidence](../evidence/production-reliability-20261130.json). Current backend source was mounted over the cached image. This was not a fresh production image build.
 - Fixture reasoning (scripted provider stand-in), synthetic policy retrieval with a disclosed 25 ms delay, actual HTTP/NDJSON, application tools, SQLite transactions, owner cookies and streaming. No external model/audio calls. Fixture token pacing remains in place.
 - Load generator and server shared the 1 CPU/2 GiB container. Client setup, transport, SQLite storage and fixture pacing influence results; throughput is not a pure model or server capacity measurement.
 - Evaluation ran as root for the dedicated-volume access; the production Dockerfile uses the `app` user. Container-permission hardening was not validated here.
@@ -83,11 +83,11 @@ The first Linux-volume run stopped when a post-error recovery request reused the
 
 An extended diagnostic endpoint initially returned 404 because the application's catch-all static mount preceded it. No lock count is inferred from that response. The harness-only route ordering was corrected and separately checked with three sessions. The performance measurements were not rerun for that diagnostic-only fix. No application route was changed.
 
-Public [JSON evidence](evidence/production-reliability-20261130.json) includes raw per-turn timings, result counters, image/source provenance, hashes and these limits. Original logs, excluded samples, the synthetic restart cookie and JUnit XML remain under ignored `data/validation/`; the cookie is not included in the public evidence. All evaluation containers are stopped; the dedicated test volume is retained for review. No production container or volume was touched.
+Public [JSON evidence](../evidence/production-reliability-20261130.json) includes raw per-turn timings, result counters, image/source provenance, hashes and these limits. Original logs, excluded samples, the synthetic restart cookie and JUnit XML remain under ignored `data/validation/`; the cookie is not included in the public evidence. All evaluation containers are stopped; the dedicated test volume is retained for review. No production container or volume was touched.
 
 ## Reproduction
 
-Use [scripts/evaluate_reliability.py](../scripts/evaluate_reliability.py). Build a dedicated image from this repository with its normal Dockerfile; dependency resolution may differ from the recorded cached image, so record the resulting image ID. Never pass `.env` or production volumes. Use a new empty output directory and volume per evaluation; existing checkpoints intentionally resume a previous run.
+Use [scripts/evaluate_reliability.py](../../scripts/evaluate_reliability.py). Build a dedicated image from this repository with its normal Dockerfile; dependency resolution may differ from the recorded cached image, so record the resulting image ID. Never pass `.env` or production volumes. Use a new empty output directory and volume per evaluation; existing checkpoints intentionally resume a previous run.
 
 Example in local PowerShell after building an evaluation image (not on the VPS):
 

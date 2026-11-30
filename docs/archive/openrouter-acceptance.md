@@ -1,5 +1,7 @@
 # OpenRouter live acceptance — November 30, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 Result: **failed functional acceptance**. No application prompts or backend behavior were changed during this run.
 
 ## Boundary and measurements

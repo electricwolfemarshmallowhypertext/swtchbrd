@@ -43,7 +43,7 @@ The earlier status correction was documentation-only. The subsequently approved 
 - [x] Completed isolated Linux-volume evaluation with network disabled and simulated provider responses; 806 measured workflows / 2,418 turns, up to 256 concurrent sessions, no load-workflow errors.
 - [x] Verified scoped ownership, concurrent refund authorization/idempotency, $0.50 concurrent budget enforcement, rate limiting, and process/container restart persistence.
 - [x] Reran local regressions: 160 passed in 28.91 seconds. No paid API calls.
-- [x] Recorded confirmed SQLite lock-timeout HTTP 500, latency growth and source-backed retention/query-index findings. See [report, evidence and reproduction](production-reliability-evaluation.md).
+- [x] Recorded confirmed SQLite lock-timeout HTTP 500, latency growth and source-backed retention/query-index findings. See [report, evidence and reproduction](reports/production-reliability-evaluation.md).
 - [x] User accepted the evaluation findings and authorized targeted fixes. Original baseline evidence is preserved; final repeat results are below. No production-scale certification.
 
 The user-confirmed deployed voice and refund results above remain current. This evaluation measures a separate offline synthetic workload; it does not replace or fabricate live-provider results.
@@ -52,7 +52,7 @@ The user-confirmed deployed voice and refund results above remain current. This 
 
 - [x] Independent read-only review completed; evidence arithmetic and core source hashes checked.
 - [x] Confirmed contention HTTP 500 and uncaught conflicting request-ID error; documented credential-correction, SSE coverage, resource-lifecycle, reproducibility and documentation gaps.
-- [x] User accepted the [two-column engineering audit](end-to-end-engineering-audit.md). Implemented and verified scoped corrections in the [correction report](audit-corrections.md). Passing functional tests alone does not establish production readiness.
+- [x] User accepted the [two-column engineering audit](reports/end-to-end-engineering-audit.md). Implemented and verified scoped corrections in the [correction report](reports/audit-corrections.md). Passing functional tests alone does not establish production readiness.
 
 No deployment, paid calls or application changes were performed for the audit.
 
@@ -70,4 +70,9 @@ No deployment, paid calls or application changes were performed for the audit.
 - [x] Independent final source/evidence review completed with no blocking findings; approved for the user-authorized commit and push.
 - [ ] User applies the pinned update command on the VPS. No deployment performed by this correction task.
 
-No additional infrastructure or UI redesign was added. The existing $0.50 provider configuration was not changed. See [corrections, measurements and remaining limits](audit-corrections.md).
+No additional infrastructure or UI redesign was added. The existing $0.50 provider configuration was not changed. See [corrections, measurements and remaining limits](reports/audit-corrections.md).
+
+## Repository organization
+
+- [x] Group current guides, reports, historical records, licensing and frozen evaluation scenarios; add navigation indexes and repair relative links.
+- [x] Verify moved JSON contents are unchanged and application/build/license files are untouched. No provider calls, application tests or VPS changes were needed for this file-layout change.

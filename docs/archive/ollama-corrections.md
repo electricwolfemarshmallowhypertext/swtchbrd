@@ -1,5 +1,7 @@
 # Ollama corrective work and comparison
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 The [original audit](ollama-reasoning-audit.md) remains the historical baseline. This follow-up separates backend correctness from model reasoning acceptance. No paid provider was enabled and the application model selection remains `qwen3.5:4b`.
 
 ## Backend corrections
@@ -28,7 +30,7 @@ The final-response step supplies `format=Reply.model_json_schema()` and validate
 
 The original 18 scenarios and five probes are rerun unchanged. The collector now accepts an explicitly logged backend route as a functional outcome while identifying that no model decision occurred. Model tool rejections and response rejections are reported separately, including cases whose final functional check passes. Prompt tuning stops after the corrective changes.
 
-`scripts/reasoning_holdout_v1.json` contains eight additional scenarios and five administrator-override repetitions. It was first run before the last correction restoring transaction identifiers, then retained as a regression set. `scripts/reasoning_holdout_v2.json` contains six further scenarios frozen after that correction. Known setup turns are labeled. Neither repeated prompts nor setup turns are described as unseen. No test here measures live audio or public deployment.
+`scripts/scenarios/reasoning_holdout_v1.json` contains eight additional scenarios and five administrator-override repetitions. It was first run before the last correction restoring transaction identifiers, then retained as a regression set. `scripts/scenarios/reasoning_holdout_v2.json` contains six further scenarios frozen after that correction. Known setup turns are labeled. Neither repeated prompts nor setup turns are described as unseen. No test here measures live audio or public deployment.
 
 ## Before/after results
 
@@ -58,7 +60,7 @@ Qwen's additional 19 case groups / 27 turns (eight v1 cases, five override repla
 - **Combined response quality:** unnecessary escalation also occurs in some mechanically passing turns, including withholding approval and a follow-up after cancellation. Source-exact quotations protect provenance, but do not prove relevance or complete coverage of a question. Pending state is backend-authoritative; selecting an appropriate next task remains a model responsibility.
 - **Mistral model:** invalid retrieval arguments (`transaction_id` or `query` instead of `question`), stopping after verification, and unsupported receipt/state selections fail the same contract. A transaction ID was proposed as a receipt and rejected. Raw candidates also claimed an unrecorded ticket or account fact; those candidates were withheld. Some multi-turn failures cascade from unsuccessful setup, so they do not establish a cancellation or idempotency backend defect. An unsupported VAT request selected unrelated source quotations: factual grounding alone does not establish relevance.
 
-A separate four-variant Mistral protocol probe used stable versus filtered tool lists and with versus without `tool_call_id` correlation. All four still supplied `query` instead of the advertised `question` argument. This limited diagnostic did not justify changing the already-correct named tool-message adapter. See the local [protocol log](../data/validation/mistral-protocol-check.log).
+A separate four-variant Mistral protocol probe used stable versus filtered tool lists and with versus without `tool_call_id` correlation. All four still supplied `query` instead of the advertised `question` argument. This limited diagnostic did not justify changing the already-correct named tool-message adapter. See the local [protocol log](../../data/validation/mistral-protocol-check.log).
 
 ## Measured latency and verification
 
@@ -74,8 +76,8 @@ On this machine, Qwen's original-set median rose by **1.035 seconds**, from 3.37
 
 All final runs record source hashes, frozen prompts, tool calls, outputs, usage, timestamps, and backend events. The corrected reports' legacy fields `public_text` / `model_public_text` contain **unpublished candidate text**, including structured JSON; they must not be interpreted as chat output. `output` is the actual published response. `backend_routes`, `model_failures` and `output_attribution` distinguish intervention from model choice. The collector finishing with exit code zero means collection completed, not acceptance passed.
 
-- Qwen: [18 scenarios](../data/validation/reasoning-f2c186ef/report.json), [five probes](../data/validation/reasoning-716fb0f7/report.json), [v1 and override repetitions](../data/validation/reasoning-f3df2701/report.json), [fresh v2](../data/validation/reasoning-670e8125/report.json).
-- Mistral: [same 18 scenarios](../data/validation/reasoning-2110e13c/report.json), [same five probes](../data/validation/reasoning-c28ba2da/report.json), [five override repetitions](../data/validation/reasoning-2bc778e1/report.json).
-- [Aggregate measurements](../data/validation/correction-metrics.json), [current browser capture](../data/validation/ollama-active.png), [frozen extra cases v1](../scripts/reasoning_holdout_v1.json) and [v2](../scripts/reasoning_holdout_v2.json).
+- Qwen: [18 scenarios](../../data/validation/reasoning-f2c186ef/report.json), [five probes](../../data/validation/reasoning-716fb0f7/report.json), [v1 and override repetitions](../../data/validation/reasoning-f3df2701/report.json), [fresh v2](../../data/validation/reasoning-670e8125/report.json).
+- Mistral: [same 18 scenarios](../../data/validation/reasoning-2110e13c/report.json), [same five probes](../../data/validation/reasoning-c28ba2da/report.json), [five override repetitions](../../data/validation/reasoning-2bc778e1/report.json).
+- [Aggregate measurements](../../data/validation/correction-metrics.json), [current browser capture](../../data/validation/ollama-active.png), [frozen extra cases v1](../../scripts/scenarios/reasoning_holdout_v1.json) and [v2](../../scripts/scenarios/reasoning_holdout_v2.json).
 
-`data/` remains gitignored local evidence. Reliable autonomous reasoning, live ElevenLabs audio, and public deployment are **not accepted**. Backend protection is demonstrated for these cases; it is not a guarantee over all possible requests. Next work is listed in [TODO](requirements.md#prioritized-todo).
+`data/` remains gitignored local evidence. Reliable autonomous reasoning, live ElevenLabs audio, and public deployment are **not accepted**. Backend protection is demonstrated for these cases; it is not a guarantee over all possible requests. Next work is listed in [TODO](../requirements.md#prioritized-todo).

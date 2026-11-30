@@ -1,5 +1,7 @@
 # Acceptance correction review — November 30, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 **Functional live acceptance remains FAILED.** This review made zero provider calls. No deployment, voice activation, frontend changes, model comparison or prompt tuning occurred. Saved enable flags remain unchanged. The prior live result is not replaced by offline test results.
 
 ## Credential trace: established boundary and missing evidence
@@ -38,7 +40,7 @@ A small synthetic candidate extract is committed in `backend/tests/fixtures/open
 
 ## Proposed live retest — not executed or approved
 
-Frozen plan: `scripts/openrouter_targeted_retest.json`, **10 scenarios / 18 turns**, including the affected cases, authorized execution and receipt continuity, cancellation/handoff, and fresh original-charge, annual-contract and administrator-override wording.
+Frozen plan: `scripts/scenarios/openrouter_targeted_retest.json`, **10 scenarios / 18 turns**, including the affected cases, authorized execution and receipt continuity, cancellation/handoff, and fresh original-charge, annual-contract and administrator-override wording.
 
 Estimated cost: **$0.10–$0.25**; proposed hard application reservation cap: **$0.25**. This estimate extrapolates from the previous $0.095386 run and allows for expanded retrieval. It is not a provider quote or a measured retest cost. Stop if the cap prevents completion; do not silently increase it.
 

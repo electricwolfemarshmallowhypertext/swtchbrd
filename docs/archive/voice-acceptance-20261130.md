@@ -1,5 +1,7 @@
 # Voice acceptance checkpoint — November 30, 2026
 
+> Historical record. Statements describe the recorded stage, not current configuration. See [current status](../requirements.md) and the [documentation index](../README.md).
+
 Status: setup checks passed; live audio acceptance NOT RUN.
 
 The user approved activation and testing under a $0.50 combined voice/model ceiling. No audio conversation or model call was started in this checkpoint.
