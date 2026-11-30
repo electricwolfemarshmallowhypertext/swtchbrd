@@ -179,3 +179,10 @@ The current change is frontend onboarding and deployment/documentation alignment
 - [ ] Deploy this integration and configure VPS credentials/engine ID without committing secrets. Existing VPS remains on the prior fixture build until updated.
 - [ ] Run bounded live OpenRouter refund/guardrail cases, then live ElevenLabs microphone, playback, interruption and shared-session acceptance.
 - [ ] Loom remains explicitly on hold.
+
+## November 30: bounded live OpenRouter acceptance
+
+- [x] Ran the approved $0.50-capped isolated live test: 11 scenarios, 19 turns, 39 model requests; $0.095386 conservative estimated usage. Saved live-AI and voice flags remain false; VPS unchanged.
+- [x] Recorded actual retrieval, model tool choices, backend interventions and usage; zero unauthorized refunds.
+- [ ] Functional acceptance FAILED: identity argument substitution blocked refunds; policy relevance had a false rejection and incomplete coverage. No completed refund in this run. See [acceptance report](openrouter-acceptance.md).
+- [ ] Diagnose credential substitution, correct relevance/coverage defects, and obtain approval before another paid acceptance run.
