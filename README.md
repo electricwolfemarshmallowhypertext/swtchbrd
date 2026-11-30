@@ -1,55 +1,40 @@
 # swtchbrd
 
-[Technical architecture](docs/architecture.md) · [Documentation](docs/README.md) · [Setup and operations](docs/operations.md) · [Open the demo](https://swtchbrd.moop.fyi/)
+[Technical architecture](docs/architecture.md) · [Live demo](https://swtchbrd.moop.fyi/) · [Documentation](docs/README.md)
 
 Voice. Chat. Action.
 
-swtchbrd is a customer-support prototype for subscription billing. It brings a customer request, account checks, policy evidence, and an approved action into one conversation. The interface shows what is happening and keeps a record of the result.
+swtchbrd is an AI customer-support application for subscription billing. Customers can ask questions by text or voice, review the relevant policy, and approve an action within the same conversation.
 
-All customer accounts, refunds, and escalation tickets are simulated. No real payments are processed.
+The demo uses sample customer accounts, simulated refunds and escalation tickets. No real payments are processed.
 
-## Try the refund demo
+## From question to resolution
 
-Use the deployed application at [swtchbrd.moop.fyi](https://swtchbrd.moop.fyi/). No local installation is required.
+- **Chat and voice share one conversation.** Switch between typing and speaking without starting over.
+- **Answers draw on support policies.** The agent retrieves relevant passages and checks whether there is enough evidence to answer.
+- **Actions require authorization.** Account verification, policy eligibility and explicit customer approval are enforced by the backend before a refund can execute.
+- **The process is visible.** The Live Signal shows the current state. Observability exposes recorded tool activity, policy sources, timing, available token usage and estimated API costs.
 
-1. Open [swtchbrd.moop.fyi](https://swtchbrd.moop.fyi/) and select **Try the refund demo**.
-2. Follow Maya Chen's duplicate-charge inquiry. When asked, select **Send demo verification** to use the displayed sample credentials.
-3. Review the policy checks. Select **Confirm refund** to authorize the simulated action.
-4. Inspect the receipt, then ask a follow-up in the same conversation.
+Requests that cannot be supported by the available policies can produce an escalation ticket. Failed, cancelled and escalated actions remain distinct from completed refunds.
 
-Use **Ask your own question** for manual chat. Open **Observability** to inspect recorded steps, policy checks, timing, and available usage data. The account menu offers additional sample cases, including an expired refund window and an annual contract requiring review.
+## Try it
 
-The request indicator distinguishes listening, thinking, acting, and a confirmed resolution. Failed, cancelled, and escalated requests remain separate outcomes.
+Open [swtchbrd.moop.fyi](https://swtchbrd.moop.fyi/) and select **Try the refund demo**.
 
-## Current capabilities and verification
+1. Follow Maya Chen's duplicate-charge inquiry.
+2. Select **Send demo verification** when prompted.
+3. Review the eligibility result and select **Confirm refund** to authorize the simulated action.
+4. Inspect the receipt and ask a follow-up in the same conversation.
 
-| Area | Current status |
-| --- | --- |
-| Guided chat | Guided starting scenario using the normal backend and vector policy retrieval. Local fixture mode is scripted; live mode uses the configured reasoning provider. |
-| Refund safeguards | Identity, policy eligibility, explicit approval, cancellation, and duplicate prevention are covered by offline tests. |
-| AI reasoning | Haiku 4.5 through OpenRouter is integrated. Backend-controlled identity verification and refund authorization are covered by offline tests. A user-supplied deployed transcript shows a completed authorized refund flow. |
-| Voice | ElevenLabs Speech Engine is integrated and enabled on the VPS. The user confirmed successful live voice testing on November 30. |
-| Diagnostics | Recorded tool events, policy sources, timing, and redacted model-request traces. Model usage appears only when recorded; cost figures are estimates. |
+Choose **Ask your own question** to explore another request, or use the microphone control for voice. The account menu includes other billing scenarios. Open **Observability** to inspect the steps behind a response.
 
-## How it is built
+## How it works
 
-React and TypeScript provide the interface. FastAPI handles conversations and actions. SQLite stores session state and receipts. Qdrant searches chunks of labeled synthetic support policies using local BGE embeddings. OpenRouter supplies the configured reasoning model; ElevenLabs supplies the voice integration.
+React and TypeScript provide the interface. FastAPI coordinates the conversation and support tools. SQLite stores session history and action records. Qdrant searches support-policy passages using local BGE embeddings. Haiku 4.5 through OpenRouter provides reasoning, and ElevenLabs Speech Engine provides voice.
 
-The backend controls authorization and action outcomes. A model response cannot authorize its own refund or create a valid receipt by claiming success.
+Policy documents are split into passages with source references. Long sections use overlap to retain context. The backend checks retrieved evidence and controls authorization, so a model's statement cannot create a refund or substitute for a recorded result.
 
-Read the [technical architecture](docs/architecture.md) for the exact tools, streaming behavior, chunking choices, and engineering trade-offs.
-
-## Repository layout
-
-| Directory | Contents |
-| --- | --- |
-| [backend](backend/) | FastAPI application, orchestration, tools and backend tests |
-| [frontend](frontend/) | React interface and browser tests |
-| [knowledge](knowledge/) | Labeled synthetic support policies |
-| [scripts](scripts/README.md) | Setup, maintenance and evaluation tools |
-| [docs](docs/README.md) | Current guides, engineering reports, licensing and historical records |
-
-Build configuration, dependency manifests and the project license remain at the repository root.
+The [technical architecture](docs/architecture.md) explains document chunking, streaming, state management and engineering trade-offs. [Setup and operations](docs/operations.md) covers development, configuration and deployment.
 
 ## License
 
