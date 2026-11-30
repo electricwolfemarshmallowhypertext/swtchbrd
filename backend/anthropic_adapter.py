@@ -2,6 +2,8 @@
 import json
 import time
 
+from .tracing import request_trace, response_trace
+
 
 def request_messages(messages):
     system, converted, pending = [], [], []
@@ -61,9 +63,11 @@ async def anthropic_round(service, sid, trace, messages, tools, response_schema=
     input_multiplier = 2 if provider == 'openrouter' else 1
     reserve = (input_bound * input_multiplier * config.input_usd_per_million + 600 * config.output_usd_per_million) / 1_000_000
     budget_id = service.store.reserve(sid, provider, reserve, config)
+    request_id = request_trace(service, sid, trace, model, system, converted, offered, response_schema)
     started = time.perf_counter()
     # No retries. Interrupted/failed requests retain their full reservation.
     response = await service.client.messages.create(**request)
+    response_trace(service, sid, trace, request_id, response)
     usage = response.usage
     cache_read = (getattr(usage, 'cache_read_input_tokens', 0) or 0) if provider == 'openrouter' else 0
     cache_write = (getattr(usage, 'cache_creation_input_tokens', 0) or 0) if provider == 'openrouter' else 0

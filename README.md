@@ -47,6 +47,10 @@ The existing Anthropic-compatible tool protocol and backend response validation 
 
 References: [OpenRouter Anthropic-compatible base URL](https://openrouter.ai/docs/quickstart), [provider routing and price ceilings](https://openrouter.ai/docs/guides/routing/provider-selection), [Haiku model](https://openrouter.ai/anthropic/claude-haiku-4.5).
 
+## Model prompt traces
+
+The observability drawer includes recorded OpenRouter/Anthropic request prompts and correlated SDK-returned text/tool arguments. Trace copies redact email addresses, four-digit values, credential fields and configured provider keys; actual provider payloads are unchanged. Requests appear only when a model call is attempted after its spending reservation. Fixture mode correctly reports no model requests. Returned model output is labeled unverified and is distinct from backend-confirmed actions. Thinking blocks and authentication headers are not included. These are application/SDK boundary records, not raw HTTP captures.
+
 ## Speech Engine provisioning
 
 `python -m scripts.setup_voice --dry-run --public-url https://swtchbrd.moop.fyi` previews without provider access. Authorized provisioning uses `--save-id` to save the engine ID in the local ignored `.env` without enabling voice. An existing saved engine ID is updated rather than recreated. Provisioning disables retries and verifies the resulting configuration by reading it back. If a creation request times out before returning an ID, inspect the account before retrying to avoid creating a duplicate.
@@ -164,7 +168,7 @@ If `.env` enables Ollama, start the fixture-test backend with `$env:ENABLE_LIVE_
 
 `backend/tests/test_documents.py` covers chunk boundaries/overlap/provenance, invalid metadata, unchanged indexing, source changes/deletions, embedding-failure preservation and source endpoints. Its integration cases use real local BGE embeddings and Qdrant for supported/unsupported questions and authorized/denied/escalated actions. Those two integration cases explicitly skip if the downloaded model is absent; run `python -m scripts.download_model` before acceptance testing. No provider calls are used.
 
-See [the demo walkthrough](docs/demo.md) and [the implementation checklist](docs/requirements.md). The assessment requires a deployed prototype URL; localhost is only the development stage. The intended target is a VPS if available capacity permits. Reasoning acceptance currently fails the varied-request audit. VPS capacity, public deployment, real-time speech, microphone interruption latency, actual credit deductions, and a recorded walkthrough remain unverified. A working public URL must be recorded and tested from a fresh browser before submission.
+See [the local demo walkthrough](docs/demo.md), [implementation history](docs/requirements.md), and [requirements source audit](docs/official-requirements-verification.md). The existing public fixture deployment is https://swtchbrd.moop.fyi/; a November 30 read-only health check returned 200 with voice unconfigured. This does not establish deployment stability or live acceptance. The latest OpenRouter run failed functional acceptance; its $0.095386 usage matched the provider ledger. The current release passes 145 backend regressions, 19 browser tests (one live-provider test skipped), TypeScript and the production build; the corrections remain untested live. Real audio, interruption timing and a recorded walkthrough remain outstanding. The complete brief was supplied by the user; the user handles the required Loom recording. Exact submission destination and deadline timezone remain unspecified.
 
 ## Sources and implementation notes
 

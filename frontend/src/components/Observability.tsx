@@ -25,6 +25,7 @@ export function Observability({snapshot, events, signal, onClose}: {snapshot: Sn
   const identity = lastResult('verify_identity');
   const eligibility = lastResult('check_eligibility');
   const usages = events.filter(event => event.kind === 'llm.usage');
+  const prompts = events.filter(event => event.kind === 'llm.request');
   const finished = events.filter(event => event.kind === 'turn.finished');
   const inputTokens = usages.reduce((sum, event) => sum + (event.data.input_tokens ?? 0), 0);
   const outputTokens = usages.reduce((sum, event) => sum + (event.data.output_tokens ?? 0), 0);
@@ -56,6 +57,13 @@ export function Observability({snapshot, events, signal, onClose}: {snapshot: Sn
       {tab === 'Trace' && <>
         <section className="diagnostic-card execution-trace"><header><h3>Execution trace</h3><span className={`status-badge badge-${signal.kind}`}>{signal.kind === 'resolved' ? 'Completed' : signal.label}</span></header>
           {traceItems.length ? <ol ref={traceScroll} tabIndex={0} aria-label="Recorded execution events">{traceItems.map(item => <li key={item.id}><details><summary><span className={`event-state ${item.state}`}>{item.state === 'completed' ? <Check size={13}/> : item.state === 'failed' ? <CircleAlert size={13}/> : item.state === 'cancelled' ? <X size={13}/> : <LoaderCircle size={13}/>}</span><span>{item.label}</span><time dateTime={new Date(item.time * 1000).toISOString()}>{timeLabel(item.time, true)}</time></summary><pre>{JSON.stringify(item.detail, null, 2)}</pre></details></li>)}</ol> : <p className="empty-copy">Your conversation and verified tool events will appear here.</p>}
+        </section>
+        <section className="diagnostic-card prompt-traces"><h3><FileText size={20}/> Model prompts</h3>
+          <p className="metric-note">Recorded provider requests with credentials redacted. Returned model output is unverified until backend validation; it is not a completed action.</p>
+          {prompts.length ? prompts.map(event => {
+            const returned = events.find(item => item.kind === 'llm.response' && item.data.request_id === event.data.request_id);
+            return <details key={event.id}><summary>{String(event.data.provider)} · {String(event.data.phase).replaceAll('_', ' ')} · {timeLabel(event.created, true)}</summary><h4>Request</h4><pre>{JSON.stringify(event.data, null, 2)}</pre><h4>Returned model output · unverified</h4>{returned ? <pre>{JSON.stringify(returned.data, null, 2)}</pre> : <p>No model response recorded for this request.</p>}</details>;
+          }) : <p className="empty-copy">No model requests recorded. Fixture mode does not call an LLM.</p>}
         </section>
         <section className="diagnostic-card"><h3><FileText size={20}/> Execution summary</h3><p className="execution-summary">{summary.join(' ') || 'No completed operations in this session.'}</p></section>
         <section className="diagnostic-card guardrails"><h3><ShieldCheck size={21}/> Guardrails</h3>

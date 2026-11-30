@@ -1,5 +1,7 @@
 # Brief coverage
 
+> Source correction — November 30: historical sections below describe user-supplied planning and dated project evidence, not an independently authenticated Loopp brief. The original attached text is an architectural recommendation. Current official-source verification is blocked pending the second-round invitation. See [source audit and exact supplied rubric](official-requirements-verification.md). Later dated sections supersede earlier runtime/provider statuses.
+
 The original brief was read in full. The user replaced OpenAI Realtime with ElevenLabs Speech Engine and selected local Ollama/Qwen before Claude. Local development is the current stage, not the final submission boundary: the assessment requires a deployed prototype URL. The intended deployment target is a VPS, conditional on verifying available capacity. No VPS capacity or deployment has been verified yet.
 
 | Brief requirement | Implementation / acceptance boundary |
@@ -174,7 +176,7 @@ The current change is frontend onboarding and deployment/documentation alignment
 - [x] ElevenLabs engine created for `wss://swtchbrd.moop.fyi/ws/elevenlabs` after the user enabled ElevenAgents Write. Readback verified authentication/session-grant headers, 180-second duration, daily limit 20, concurrency 2, bursting disabled and recording disabled. ID saved locally in ignored `.env`. No voice session or audio generation occurred.
 - [x] Local key slot prepared: `OPENROUTER_API_KEY`; saved provider is OpenRouter. `ENABLE_LIVE_AI=false` and `ENABLE_VOICE=false`. Local servers remain stopped.
 - [x] Final offline verification: 118 backend tests pass in the project virtual environment; frontend TypeScript and production build pass (existing bundle-size warning). No live provider execution.
-- [ ] User adds OpenRouter key locally; verify account/key limit and credits without inference before approved live acceptance. No Anthropic credits are authorized for this phase.
+- [x] OpenRouter key added and read-only account check completed; initial capped acceptance was subsequently run and failed. No Anthropic credits are authorized for this phase.
 - [ ] Confirm/set the ElevenLabs personal API-key credit quota in its dashboard; API-key credit coverage is not established by engine readback. Keep account overages disabled.
 - [ ] Deploy this integration and configure VPS credentials/engine ID without committing secrets. Existing VPS remains on the prior fixture build until updated.
 - [ ] Run bounded live OpenRouter refund/guardrail cases, then live ElevenLabs microphone, playback, interruption and shared-session acceptance.
@@ -204,3 +206,15 @@ The current change is frontend onboarding and deployment/documentation alignment
 - [x] Full backend suite: 142 passed. Fixture authorized $29 refund, cancellation, ownership, idempotency and spending guards verified offline.
 - [x] Prepared 10-scenario/18-turn targeted live retest with fresh wording and required wire capture; estimated $0.10-$0.25, proposed cap $0.25. Not executed.
 - [ ] Functional live acceptance remains FAILED. Stop for review; separate approval required before paid retest. No deployment or voice activation. See [correction review](acceptance-correction-review.md).
+
+## November 30: app completion release
+
+- [x] Added real redacted model-request prompts and correlated SDK-returned text/tool arguments to the existing observability drawer. No trace is fabricated in fixture mode. Backend-confirmed actions remain separate from unverified model output.
+- [x] Release verification: 145 backend tests passed; 19 browser tests passed and one live-provider test skipped; TypeScript and production build passed. Browser batch used isolated fixture-only session/chat limits of 100 after the normal limit correctly returned HTTP 429; the affected routing test also passed separately at normal limits. Production limits unchanged. No lint script exists; existing bundle-size warning remains. Temporary test server stopped; no paid calls, deployment or live audio.
+- [x] Fixed the unawaited ElevenLabs browser startup promise so connection rejection reaches the existing recovery UI. This is an implementation correction, not live audio acceptance.
+- [ ] Live reasoning acceptance still requires an approved bounded retest; the prior run failed. Source-fact/identity corrections have offline proof only. Exact upstream credential substitution origin remains unproven.
+- [ ] Verify ElevenLabs key quota/credits and authorize live microphone, playback, transcript, waveform, interruption and chat/voice continuity acceptance. Do not activate voice automatically.
+- [ ] User applies the pinned release update to the existing `/swtchbrd` deployment. Preserve `.env`, data volume, localhost port 8017 and all other projects. No deployment performed by this work.
+- [ ] User handles Loom: the supplied brief requires 3–5 minutes, screen + webcam, demonstrating live chat/voice interruption, tools, RAG and guardrails. Do not claim those live flows have passed.
+
+The brief now explicitly supplies these deliverables; do not keep treating them as unspecified. The user states November 30 is the final day. No additional model runs, provider changes, voice activation or submission are authorized by this release.

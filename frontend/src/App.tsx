@@ -143,7 +143,7 @@ export default function App() {
     try {
       const permission = await navigator.mediaDevices.getUserMedia({audio: true}); permission.getTracks().forEach(track => track.stop());
       const data = await api(`/sessions/${sid}/voice/token`, {}); voiceCap.current = data.max_seconds;
-      conversation.startSession({conversationToken: data.token, connectionType: 'webrtc', dynamicVariables: {secret__swtchbrd_grant: data.grant}});
+      await conversation.startSession({conversationToken: data.token, connectionType: 'webrtc', dynamicVariables: {secret__swtchbrd_grant: data.grant}});
     } catch (e) {setError((e as Error).message); setConnecting(false); conversation.endSession();}
   }
   function focusChat() {if (voiceActive) conversation.endSession(); setComposing(true); setNavOpen(false); requestAnimationFrame(() => input.current?.focus());}
