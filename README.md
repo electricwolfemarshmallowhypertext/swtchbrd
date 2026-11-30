@@ -25,7 +25,7 @@ The request indicator distinguishes listening, thinking, acting, and a confirmed
 | --- | --- |
 | Guided chat | Scripted demonstration using actual backend actions and vector policy retrieval. It is labeled as a guided demo. |
 | Refund safeguards | Identity, policy eligibility, explicit approval, cancellation, and duplicate prevention are covered by offline tests. |
-| AI reasoning | Haiku 4.5 through OpenRouter is integrated. The latest live functional acceptance run failed; subsequent corrections have offline verification only. |
+| AI reasoning | Haiku 4.5 through OpenRouter is integrated. The corrected live retest still failed: one authorized refund succeeded, but identity workflow omissions remain. See the [retest report](docs/openrouter-corrected-retest.md). |
 | Voice | ElevenLabs Speech Engine is integrated. Live microphone, playback, interruption, and chat/voice continuity acceptance remain outstanding. A disabled microphone does not imply an active voice service. |
 | Diagnostics | Recorded tool events, policy sources, timing, and redacted model-request traces. Model usage appears only when recorded; cost figures are estimates. |
 

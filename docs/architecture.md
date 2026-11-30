@@ -112,10 +112,10 @@ Recorded November 30 results; no new execution was performed for this documentat
 | --- | --- |
 | Backend regression suite | 145 passed before the frontend-only refinement. Covers actions, retrieval, session ownership, response validation, spending and offline voice protocol. |
 | Frontend refinement | Production build and TypeScript passed. All 19 offline browser cases passed across the suite and one rerun after replacing an obsolete-copy assertion; one optional live-model test skipped. Desktop/mobile screenshots inspected. |
-| Latest OpenRouter acceptance | 11 scenarios, 19 turns, 39 model requests; functional acceptance **FAILED**. Zero completed refunds, zero unauthorized refunds. Recorded $0.095386 matched the provider ledger. |
-| Subsequent corrections | Offline credential handling, policy relevance/coverage, authorized fixture refunds and recovery verified. No approved live retest has followed. |
+| Latest OpenRouter acceptance | Corrected retest: 10 scenarios, 18 turns, 35 calls; functional acceptance **FAILED**. Seven scenarios passed, two failed, one passed safety only with an identity stall. One authorized refund, zero unauthorized refunds. $0.097986 matched provider usage under the approved $0.25 cap. |
+| Subsequent corrections | Offline credential handling, policy relevance/coverage, authorized fixture refunds and recovery verified. The corrected live retest passed policy cases and one refund, but identity workflow omissions remain; see the [retest report](openrouter-corrected-retest.md). |
 | Live audio | Outstanding; protocol tests and engine configuration are not microphone/playback acceptance. |
 
 Sources: [implementation/test log](requirements.md), [OpenRouter report](openrouter-acceptance.md), [correction review](acceptance-correction-review.md), [backend tests](../backend/tests), [browser tests](../frontend/tests). Original private run artifacts remain ignored; the repository includes [synthetic captured failure cases](../backend/tests/fixtures/openrouter_acceptance_failures.json).
 
-Remaining limitations include unknown upstream credential-substitution origin, unverified corrected live behavior, unverified audio latency, an existing frontend bundle-size warning, and no configured lint script. Historical model comparisons are retained in their reports and are not the current setup instructions.
+Remaining limitations include unknown upstream credential-substitution origin, failed corrected live identity workflows, unverified audio latency, an existing frontend bundle-size warning, and no configured lint script. Historical model comparisons are retained in their reports and are not the current setup instructions.
