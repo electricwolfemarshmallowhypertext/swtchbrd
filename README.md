@@ -61,3 +61,9 @@ React and TypeScript provide the interface. FastAPI handles conversations and ac
 The backend controls authorization and action outcomes. A model response cannot authorize its own refund or create a valid receipt by claiming success.
 
 Read the [technical architecture](docs/architecture.md) for the exact tools, streaming behavior, chunking choices, and engineering trade-offs.
+
+## License
+
+Copyright © 2026 Antiparty, Inc. All rights reserved. SWTCHBRD is proprietary software. Public availability does not grant an open-source license. See [LICENSE](LICENSE) for the terms, including the applicable-law and GitHub Terms of Service exceptions.
+
+Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [license audit and ownership-verification limits](docs/license-audit.md).

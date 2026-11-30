@@ -10,6 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/app/data
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
 COPY backend/ backend/
 COPY scripts/ scripts/
 COPY knowledge/ knowledge/
