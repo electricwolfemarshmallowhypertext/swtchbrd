@@ -117,7 +117,7 @@ class Actions:
                 if policy['days'] == 0:
                     result['escalation'] = self.escalate(sid, 'Annual contract requires human review')
                 return result
-            with self.store.db() as db:
+            with self.store.db(write=False) as db:
                 receipt = db.execute('SELECT * FROM refunds WHERE session_id=? AND transaction_id=?', (sid, args['transaction_id'])).fetchone()
             if receipt:
                 return {'eligible': False, 'already_refunded': True, 'receipt': receipt['receipt']}

@@ -7,7 +7,7 @@ Start with the current guides. Historical reports preserve what was known at the
 | [Architecture](architecture.md) | Components, orchestration, retrieval, authorization and evidence boundaries |
 | [Operations](operations.md) | Development setup, configuration, testing and VPS updates |
 | [Current status and TODO](requirements.md) | Completed work and remaining delivery actions |
-| [Audit corrections](reports/audit-corrections.md) | Latest scoped corrections, measured results and limits |
+| [Write-coordination correction](reports/write-coordination.md) | Latest targeted correction, measured results and limits |
 | [Engineering reports](reports/README.md) | Audit and reliability reports in context |
 | [Execution evidence](evidence/README.md) | Recorded machine-readable results and reproduction support |
 | [Licensing](legal/README.md) | License audit and dependency inventory |

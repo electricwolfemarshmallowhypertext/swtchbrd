@@ -9,7 +9,7 @@ Updated November 30, 2026.
 - [x] Implement chat and ElevenLabs Speech Engine integration with shared session state.
 - [x] Implement policy document chunking and vector retrieval, confidence guardrails, escalation and simulated support tools.
 - [x] Enforce identity verification, policy eligibility, explicit refund approval, cancellation and idempotency in the backend.
-- [x] Run the complete local backend suite: **172 passed in 41.97 seconds** after the accepted audit corrections.
+- [x] Run the complete local backend suite: **176 passed in 40.08 seconds** after shared write coordination.
 - [x] Pass TypeScript and production build. Existing large-bundle warning remains; no lint script is configured.
 - [x] Repeat offline browser regressions: 19 passed in the batch; one stale test-navigation failure corrected and passed on focused rerun. Total: 20 distinct offline cases passed; one optional model case skipped.
 - [x] Complete guided onboarding, readable Sessions/Knowledge panels, contextual diagnostics and compact chat/voice controls.
@@ -65,10 +65,10 @@ No deployment, paid calls or application changes were performed for the audit.
 - [x] Bound active SSE streams, verify disconnect cleanup, reclaim idle session locks and add history/event/spend indexes.
 - [x] Pin Docker base digests and Linux runtime dependency versions; evaluate the fresh deployment image as the non-root app user with real offline retrieval, SSE and Linux-volume storage.
 - [x] Run full backend regressions, frontend build/type check and offline browser regressions. No model/audio calls.
-- [x] Preserve and report stress failures: 5/128 and 9/256 workflows; 64-session burst and 16-session sustained sample had zero workflow failures. No safe production-capacity claim.
+- [x] Preserve the earlier stress failures (5/128 and 9/256). The subsequent shared-write correction passed both levels with zero failures; see [latest measurements](reports/write-coordination.md). No safe production-capacity claim.
 - [x] Correct public README positioning and operations links; preserve local development and safe test infrastructure.
 - [x] Independent final source/evidence review completed with no blocking findings; approved for the user-authorized commit and push.
-- [ ] User applies the pinned update command on the VPS. No deployment performed by this correction task.
+- [x] User reported applying the preceding pinned update and a healthy container. The new write-coordination update remains pending below.
 
 No additional infrastructure or UI redesign was added. The existing $0.50 provider configuration was not changed. See [corrections, measurements and remaining limits](reports/audit-corrections.md).
 
@@ -76,3 +76,10 @@ No additional infrastructure or UI redesign was added. The existing $0.50 provid
 
 - [x] Group current guides, reports, historical records, licensing and frozen evaluation scenarios; add navigation indexes and repair relative links.
 - [x] Verify moved JSON contents are unchanged and application/build/license files are untouched. No provider calls, application tests or VPS changes were needed for this file-layout change.
+
+## Targeted write-coordination correction
+
+- [x] Add one bounded write-transaction guard shared by async store calls and tool workers; keep reads, retrieval and provider calls outside it.
+- [x] Complete 176 backend regressions and repeat the existing isolated Linux-volume workload: 654 workflows / 1,962 turns, zero failures, including 128/256 concurrent sessions. At 256 sessions p99 was 21.07 seconds.
+- [x] Independent final source/evidence review passed; no blocking source findings. Documentation encoding corrected before the authorized commit/push.
+- [ ] User updates VPS after receiving the pinned command. No paid calls or VPS changes in this task.

@@ -4,6 +4,7 @@ These files support the engineering reports. Original measurements are preserved
 
 | File | Contents |
 | --- | --- |
+| [Write-coordination evidence](write-coordination-20261130.json) | Repeated workload after shared write admission, image hashes and 176-test regression result |
 | [Audit correction evidence](audit-corrections-20261130.json) | Final image manifest, source hashes, regressions, load samples and intermediate diagnostics |
 | [Initial reliability evidence](production-reliability-20261130.json) | Baseline measurements before the targeted fixes |
 | [SSE connection check](check-event-connections.py) | Reproducer for admission limits and disconnect cleanup inside the isolated evaluation container |

@@ -3,9 +3,10 @@ import json
 import secrets
 import sqlite3
 import time
+from threading import Lock
 from functools import partial
 import anyio
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -20,9 +21,12 @@ class RequestConflict(ValueError):
 
 
 class Store:
+    write_wait_seconds = 5.0
+
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        self._writer = Lock()
         # SQLite has one writer. Serialize short async DB calls off the event loop.
         self._db_limiter = anyio.CapacityLimiter(1)
         with self.db() as db:
@@ -66,18 +70,30 @@ class Store:
             db.execute("UPDATE requests SET status='interrupted' WHERE status='running'")
 
     @contextmanager
-    def db(self):
-        db = sqlite3.connect(self.path, timeout=0.25)
-        db.row_factory = sqlite3.Row
+    def _write_slot(self):
+        if not self._writer.acquire(timeout=self.write_wait_seconds):
+            raise StoreBusy('Database busy. Retry shortly; committed actions are preserved.')
         try:
-            with db:
-                yield db
-        except sqlite3.OperationalError as exc:
-            if getattr(exc, 'sqlite_errorcode', 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
-                raise StoreBusy('Database busy. Retry shortly; committed actions are preserved.') from exc
-            raise
+            yield
         finally:
-            db.close()
+            self._writer.release()
+
+    @contextmanager
+    def db(self, *, write=True):
+        # Both tool workers and async store calls share this transaction boundary.
+        # Never hold the writer slot around retrieval or provider requests.
+        with self._write_slot() if write else nullcontext():
+            db = sqlite3.connect(self.path, timeout=0.25)
+            db.row_factory = sqlite3.Row
+            try:
+                with db:
+                    yield db
+            except sqlite3.OperationalError as exc:
+                if getattr(exc, 'sqlite_errorcode', 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    raise StoreBusy('Database busy. Retry shortly; committed actions are preserved.') from exc
+                raise
+            finally:
+                db.close()
 
     async def acall(self, function, *args, **kwargs):
         return await anyio.to_thread.run_sync(partial(function, *args, **kwargs), limiter=self._db_limiter)
@@ -93,7 +109,7 @@ class Store:
         return sid
 
     def session(self, sid: str) -> dict:
-        with self.db() as db:
+        with self.db(write=False) as db:
             row = db.execute('SELECT * FROM sessions WHERE id=?', (sid,)).fetchone()
         if not row:
             raise KeyError(sid)
@@ -113,7 +129,7 @@ class Store:
             return {'id': cursor.lastrowid, 'trace': trace, 'kind': kind, 'data': data, 'created': created}
 
     def events(self, sid: str, after: int = 0) -> list:
-        with self.db() as db:
+        with self.db(write=False) as db:
             rows = db.execute('SELECT * FROM events WHERE session_id=? AND id>? ORDER BY id LIMIT 500', (sid, after)).fetchall()
         return [{**dict(r), 'data': json.loads(r['data'])} for r in rows]
 
@@ -128,7 +144,7 @@ class Store:
             db.execute('UPDATE messages SET text=?,status=? WHERE id=?', (text, status, mid))
 
     def history(self, sid: str) -> list:
-        with self.db() as db:
+        with self.db(write=False) as db:
             return [dict(r) for r in db.execute('SELECT * FROM messages WHERE session_id=? ORDER BY created,rowid', (sid,))]
 
     def claim(self, sid: str, rid: str, text: str) -> bool:
@@ -178,7 +194,7 @@ class Store:
     def snapshot(self, sid: str) -> dict:
         session = self.session(sid)
         session.pop('owner')
-        with self.db() as db:
+        with self.db(write=False) as db:
             refunds = [dict(r) for r in db.execute('SELECT * FROM refunds WHERE session_id=?', (sid,))]
             tickets = [{**dict(r), 'details': json.loads(r['details'])} for r in db.execute('SELECT * FROM tickets WHERE session_id=?', (sid,))]
             spend = [dict(r) for r in db.execute('SELECT provider,reserved,actual FROM spend WHERE session_id=?', (sid,))]
@@ -203,13 +219,13 @@ class Store:
             db.execute('DELETE FROM voice_grants WHERE id=?', (grant,))
 
     def grant_session(self, grant: str) -> str | None:
-        with self.db() as db:
+        with self.db(write=False) as db:
             row = db.execute('SELECT session_id FROM voice_grants WHERE id=? AND expires>?', (grant, time.time())).fetchone()
             if not row:
                 row = db.execute('SELECT session_id FROM voice_links WHERE grant_id=?', (grant,)).fetchone()
         return row['session_id'] if row else None
 
     def voice_session(self, conversation: str) -> str | None:
-        with self.db() as db:
+        with self.db(write=False) as db:
             row = db.execute('SELECT session_id FROM voice_links WHERE conversation_id=?', (conversation,)).fetchone()
         return row['session_id'] if row else None

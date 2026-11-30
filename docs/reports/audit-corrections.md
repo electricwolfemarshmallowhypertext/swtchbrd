@@ -1,5 +1,7 @@
 # Audit corrections and repeat reliability evaluation
 
+**Follow-up:** [Shared SQLite write coordination](write-coordination.md) resolved the remaining sampled 128/256-session failures. The measurements below are preserved as the preceding baseline.
+
 November 30, 2026. Targeted corrections to the [accepted audit](end-to-end-engineering-audit.md). No paid calls, live voice activation, public VPS tests or deployment occurred.
 
 ## Result

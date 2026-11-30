@@ -100,7 +100,7 @@ OpenRouter uses explicit bearer authentication, no direct-Anthropic fallback, ze
 
 Per-IP sliding-window defaults are 10 session creations, 30 chat requests and 5 voice-token requests per 60 seconds. Tracking is bounded to 10,000 keys; rate exhaustion returns 429 and a full tracking table fails closed with 503. Active SSE connections are capped at 256 per process and 4 per owner by default; disconnect cleanup releases slots. Session locks use weak references so idle locks are reclaimed. Limits and session locks are process-local. Use one backend worker; horizontal scaling requires shared coordination. Sources: [rate_limit.py](../backend/rate_limit.py), [main.py](../backend/main.py).
 
-SQLite BUSY/LOCKED returns a retryable 503 before streaming or a terminal error after streaming starts. Short async DB calls run off-loop through a one-slot limiter; action workers remain separate. The busy wait is 250 ms per DB operation, not a total request guarantee. Conflicting request IDs return 409; identical requests retain replay behavior. Additive indexes support session history, events and spending queries.
+SQLite BUSY/LOCKED returns a retryable 503 before streaming or a terminal error after streaming starts. Short async DB calls run off-loop through a one-slot limiter. Both those calls and action workers now share a write-transaction guard on the application Store, with a five-second admission timeout. Read-only transactions bypass that guard; HTTP/SSE reads can still queue in the async limiter. Retrieval and provider work never hold the writer guard. The busy wait is 250 ms per DB operation, not a total request guarantee. Conflicting request IDs return 409; identical requests retain replay behavior. Additive indexes support session history, events and spending queries.
 
 [Dockerfile](../Dockerfile) pins base-image digests and [Linux Python versions](../requirements-linux.lock.txt), builds the frontend with Node 24 and runs FastAPI on Python 3.12 as a non-root user. [compose.yaml](../compose.yaml) defines one application service, localhost port `8017:8000`, persistent `app-data`, a health check, one CPU, a 2 GiB memory limit, 256 PIDs and rotated logs. Embedded Qdrant and SQLite share the persistent application volume. An external HTTPS reverse proxy is required for public access and incoming voice WebSockets.
 
@@ -112,14 +112,14 @@ Recorded November 30 results, including the approved offline audit-correction ve
 
 | Evidence | Result and boundary |
 | --- | --- |
-| Backend regression suite | 172 passed in 41.97 seconds after the audit corrections. Covers actions, retrieval, session ownership, response validation, spending and offline voice protocol. |
+| Backend regression suite | 176 passed in 40.08 seconds after the shared write-coordination correction. Covers actions, retrieval, session ownership, response validation, spending and offline voice protocol. |
 | Frontend refinement | Production build and TypeScript passed. The latest offline browser batch passed 19 cases; one stale navigation test was corrected and passed on focused rerun, for 20 distinct passing cases. One optional model case skipped. |
 | Backend corrections | Deterministic identity verification, policy relevance/coverage, refund authorization and recovery are covered by offline tests. The user subsequently supplied a successful deployed refund transcript. |
 | Live audio | User confirmed successful live voice testing on November 30 after VPS activation. Independent audio capture and per-feature timing were not supplied. |
 
 Sources: [current TODO](requirements.md), [backend tests](../backend/tests), [browser tests](../frontend/tests), and the user-supplied deployment evidence below.
 
-The [audit-correction evaluation](reports/audit-corrections.md) records exact-image Linux-volume tests with real local retrieval and SSE, including controlled overload failures at 128/256 sessions. It is not production-scale certification.
+The [write-coordination evaluation](reports/write-coordination.md) repeats deployment-image Linux-volume tests with real local retrieval and SSE: 654 workflows completed with zero failures, including 128/256 sessions. The earlier overload failures are preserved in the audit report. At 256 sessions p99 complete-turn latency was 21.07 seconds. This is not production-scale certification.
 
 Recorded engineering limits: audio latency has not been supplied, the frontend build retains a large-bundle warning, and no lint script is configured. Production-scale load testing is not part of the supplied assessment requirements and is not a submission gate.
 
