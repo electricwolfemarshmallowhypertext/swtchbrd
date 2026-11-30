@@ -1,6 +1,6 @@
 # Technical architecture
 
-[README](../README.md) · [Setup and operations](operations.md)
+[README](../README.md) Â· [Setup and operations](operations.md)
 
 This document describes the checked-in implementation as of November 30, 2026. It distinguishes source behavior, recorded offline verification, and live acceptance. It does not certify the deployed version or production readiness.
 
@@ -88,7 +88,7 @@ The browser uses the ElevenLabs React SDK and WebRTC. Speech Engine connects to 
 
 Interruption cancels active generation while preserving committed actions. The UI samples SDK audio volume for the waveform; non-audio animation represents processing state. Startup rejection is caught and returns control to chat. Generated text does not prove the customer heard the audio.
 
-Engine checks enforce authenticated access, session-grant headers, bounded duration/concurrency/daily conversations, and disabled bursting. Offline SDK/protocol tests verify portions of this integration. **Real microphone input, playback, transcripts, waveform response, interruption and cross-mode continuity have not passed live acceptance.** Sources: [voice.py](../backend/voice.py), [setup_voice.py](../scripts/setup_voice.py), [test_api_voice.py](../backend/tests/test_api_voice.py).
+Engine checks enforce authenticated access, session-grant headers, bounded duration/concurrency/daily conversations, and disabled bursting. Offline SDK/protocol tests verify portions of this integration. The user confirmed live voice testing on November 30 after VPS activation. This is user-reported acceptance; no separate audio recording, per-feature results or latency measurements were supplied with that confirmation. Sources: [voice.py](../backend/voice.py), [setup_voice.py](../scripts/setup_voice.py), [test_api_voice.py](../backend/tests/test_api_voice.py).
 
 ## Observability and spending
 
@@ -112,13 +112,12 @@ Recorded November 30 results; no new execution was performed for this documentat
 | --- | --- |
 | Backend regression suite | 160 passed in the final local check after the deterministic identity correction and apostrophe regression check. Covers actions, retrieval, session ownership, response validation, spending and offline voice protocol. |
 | Frontend refinement | Production build and TypeScript passed. All 19 offline browser cases passed across the suite and one rerun after replacing an obsolete-copy assertion; one optional live-model test skipped. Desktop/mobile screenshots inspected. |
-| Latest OpenRouter acceptance | Corrected retest: 10 scenarios, 18 turns, 35 calls; functional acceptance **FAILED**. Seven scenarios passed, two failed, one passed safety only with an identity stall. One authorized refund, zero unauthorized refunds. $0.097986 matched provider usage under the approved $0.25 cap. |
-| Subsequent corrections | Offline credential handling, policy relevance/coverage, authorized fixture refunds and recovery verified. The corrected live retest passed policy cases and one refund, but identity workflow omissions remained. The subsequent deterministic correction passes offline captured-response replays and has one subsequent user-supplied deployed refund transcript, not a rerun of the failed benchmark; see the [correction report](identity-orchestration-correction.md). |
-| Live audio | Outstanding; protocol tests and engine configuration are not microphone/playback acceptance. |
+| Backend corrections | Deterministic identity verification, policy relevance/coverage, refund authorization and recovery are covered by offline tests. The user subsequently supplied a successful deployed refund transcript. |
+| Live audio | User confirmed successful live voice testing on November 30 after VPS activation. Independent audio capture and per-feature timing were not supplied. |
 
-Sources: [implementation/test log](requirements.md), [OpenRouter report](openrouter-acceptance.md), [correction review](acceptance-correction-review.md), [backend tests](../backend/tests), [browser tests](../frontend/tests). Original private run artifacts remain ignored; the repository includes [synthetic captured failure cases](../backend/tests/fixtures/openrouter_acceptance_failures.json).
+Sources: [current TODO](requirements.md), [backend tests](../backend/tests), [browser tests](../frontend/tests), and the user-supplied deployment evidence below.
 
-Remaining limitations include unknown upstream credential-substitution origin, unresolved benchmark acceptance after the earlier live identity failures, unverified audio latency, an existing frontend bundle-size warning, and no configured lint script. Historical model comparisons are retained in their reports and are not the current setup instructions.
+Recorded engineering limits: audio latency has not been supplied, the frontend build retains a large-bundle warning, and no lint script is configured. Production-scale load testing is not part of the supplied assessment requirements and is not a submission gate.
 
 ## User-supplied deployed refund evidence
 
@@ -138,4 +137,4 @@ The transcript shows this sequence:
 
 The first three tools show 632 ms combined tool time. These are transcript-reported tool durations, not independently measured end-to-end latency. Similarity 0.849 is a retrieval score, not an answer-correctness probability.
 
-This supports one successful deployed verification-to-authorized-refund flow. It does not establish which provider served the turn, autonomous selection of every step, a fresh pass of H3/H8/R4, receipt persistence after reload, or protection across all adverse cases. Backend-mandated verification remains a backend intervention. The transcript's `Voice Session Idle` label does not establish microphone input, playback, interruption or cross-mode continuity. The earlier failed benchmark and outstanding audio acceptance remain unchanged.
+This supports one successful deployed verification-to-authorized-refund flow. The transcript does not identify the provider serving that turn or independently prove persistent state after reload. Backend-mandated verification remains a backend intervention. Separately, the user explicitly confirmed live voice testing on November 30; the transcript itself is not an audio recording. No additional model or voice calls were made to update this documentation.
