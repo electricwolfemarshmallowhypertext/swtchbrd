@@ -218,3 +218,10 @@ The current change is frontend onboarding and deployment/documentation alignment
 - [ ] User handles Loom: the supplied brief requires 3–5 minutes, screen + webcam, demonstrating live chat/voice interruption, tools, RAG and guardrails. Do not claim those live flows have passed.
 
 The brief now explicitly supplies these deliverables; do not keep treating them as unspecified. The user states November 30 is the final day. No additional model runs, provider changes, voice activation or submission are authorized by this release.
+
+## November 30: public-facing frontend refinement
+
+- [x] Increased spacing in the header, progress rail, messages, workflow rows, refund cards, composer, dialogs and observability. Preserved the existing design and backend behavior.
+- [x] Removed repeated voice-unavailable banners and provider/cost jargon from the main workspace. Chat is labeled when voice is disabled; the microphone remains disabled with an accurate explanation. Guided mode explicitly identifies scripted responses and simulated payments.
+- [x] Simplified supporting copy and ready-state instructions. No voice activation, provider configuration change or deployment.
+- [x] TypeScript and production build passed; existing bundle-size warning remains. Desktop active conversation and desktop/mobile onboarding screenshots inspected. Browser regression results: 18 passed and one live-provider test skipped on the first run; one obsolete-copy assertion was corrected and its full refund/recovery test passed separately. All 19 offline browser cases passed across those runs. Temporary test server stopped.

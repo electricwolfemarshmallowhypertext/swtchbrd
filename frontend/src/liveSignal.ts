@@ -43,7 +43,7 @@ export function deriveSignal(input: {snapshot: Snapshot | null; events: Trace[];
   const recentRefund = refund && (start ? refund.created >= start.created : !busy);
   const working = busy || Boolean(start && !finish);
   if (typing) return {kind: 'listening', label: 'Listening', description: 'Your next message · Same conversation'};
-  if (connecting) return {kind: 'connecting', label: 'Connecting', description: 'Opening your ElevenLabs voice session'};
+  if (connecting) return {kind: 'connecting', label: 'Connecting', description: 'Connecting your microphone'};
   if (cancelled || current.some(event => event.kind === 'turn.interrupted') || finish?.data.status === 'interrupted') return {kind: 'cancelled', label: 'Cancelled', description: 'Response stopped · Recorded actions are preserved'};
   if (error || current.some(event => event.kind === 'turn.failed') || finish?.data.status === 'error') return {kind: 'failed', label: 'Failed', description: error || 'Request failed · Review the trace or retry'};
   if (running) return {kind: 'acting', label: 'Acting', description: `${running.name} · Tools execute`};
@@ -54,10 +54,10 @@ export function deriveSignal(input: {snapshot: Snapshot | null; events: Trace[];
   }
   if (lastTool?.kind === 'tool.failed') return {kind: 'failed', label: 'Failed', description: working ? 'Tool failed · Recovery is being evaluated' : 'Tool failed · Review the result and retry'};
   if (confirmed || recentRefund) return {kind: 'resolved', label: 'Resolved', description: `Refund completed · ${money(confirmed?.data.result?.amount_cents ?? refund?.amount_cents ?? 0)}`};
-  if (working) return {kind: 'thinking', label: 'Thinking', description: 'Processing your request · Agent decides'};
+  if (working) return {kind: 'thinking', label: 'Thinking', description: 'Reviewing your request'};
   if (snapshot?.session.state === 'CANCELLED') return {kind: 'cancelled', label: 'Cancelled', description: 'Refund proposal withdrawn · No pending approval'};
   if (snapshot?.session.state === 'DENIED') return {kind: 'denied', label: 'Not eligible', description: 'Policy limits prevent this refund · No action completed'};
   if (snapshot?.session.pending) return {kind: 'awaiting', label: 'Awaiting approval', description: 'Confirm the proposed refund to continue'};
   if (voiceActive) return {kind: speaking ? 'speaking' : 'listening', label: speaking ? 'Speaking' : 'Listening', description: speaking ? 'Agent speaking · You can interrupt' : 'Microphone connected · Customer speaks'};
-  return {kind: 'ready', label: 'Ready to listen', description: snapshot ? 'Type a message or switch to voice' : 'Start a conversation to begin'};
+  return {kind: 'ready', label: 'Ready when you are', description: snapshot ? 'Continue the conversation below' : 'Start a conversation to begin'};
 }

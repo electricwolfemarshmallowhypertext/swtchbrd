@@ -15,8 +15,8 @@ test('refund approval, failed acknowledgement recovery, real diagnostics and per
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({width: 1672, height: 941});
   await page.goto('/');
-  await expect(page.getByText('Fixture mode · no LLM spend')).toBeVisible();
-  await expect(page.locator('.voice-unavailable')).toHaveText('Voice demo unavailable');
+  await expect(page.getByText('Guided demo · Scripted responses')).toBeVisible();
+  await expect(page.locator('.channel-label')).toHaveText('Chat');
   await expect(page.locator('.stage')).toHaveCount(4);
   await expect(page.getByTestId('live-signal')).toHaveCount(0);
   await page.screenshot({path: 'test-results/desktop-empty.png', fullPage: true, animations: 'disabled'});
