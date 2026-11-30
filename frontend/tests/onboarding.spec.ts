@@ -55,3 +55,26 @@ for (const width of [390, 1024]) {
     await page.screenshot({path: `../data/validation/onboarding-${width}.png`, animations: 'disabled'});
   });
 }
+
+
+test('plain-language sessions and knowledge preserve the next demo step', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.goto('/');
+  await expect(page.getByRole('button', {name: 'Try the refund demo', exact: true})).toBeEnabled();
+  expect(await page.locator('.next-action').evaluate(e => getComputedStyle(e).animationName)).toBe('none');
+  await page.locator('.sidebar').getByRole('button', {name: 'Sessions', exact: true}).click();
+  await expect(page.getByText('No conversation started yet')).toBeVisible();
+  await page.getByRole('button', {name: 'Close Sessions'}).click();
+  await page.locator('.sidebar').getByRole('button', {name: 'Knowledge', exact: true}).click();
+  await expect(page.getByText('No policies consulted yet')).toBeVisible();
+  await page.getByRole('button', {name: 'Close Knowledge'}).click();
+  await page.getByRole('button', {name: 'Ask your own question'}).click();
+  await expect(page.getByRole('textbox', {name: 'Message', exact: true})).toBeEnabled();
+  const sid = await page.evaluate(() => localStorage.getItem('swtchbrd_session'));
+  await page.locator('.sidebar').getByRole('button', {name: 'Sessions', exact: true}).click();
+  await expect(page.getByText('Support for Maya Chen')).toBeVisible();
+  await page.screenshot({path: '../data/validation/sessions-readable.png'});
+  await page.getByRole('button', {name: 'Continue conversation', exact: true}).click();
+  expect(await page.evaluate(() => localStorage.getItem('swtchbrd_session'))).toBe(sid);
+  await expect(page.getByRole('textbox', {name: 'Message', exact: true})).toBeFocused();
+});

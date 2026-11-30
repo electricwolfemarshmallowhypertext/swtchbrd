@@ -118,3 +118,23 @@
  .observability-content{padding:20px 16px}.diagnostic-card{padding:20px}
  .dialog-shell{padding:22px}.follow-ups button{font-size:11px}
 }
+
+/* Brief cues only on the next actionable demo step; no automatic progression. */
+.next-action:not(:disabled){animation:next-step-nudge .8s ease-in-out 2}
+.next-action:hover,.next-action:focus-visible{animation:none}
+@keyframes next-step-nudge{0%,100%{transform:translateY(0)}45%{transform:translateY(-3px);box-shadow:0 0 0 5px #7c3aed14}}
+.panel-intro{font-size:15px;line-height:1.8;color:var(--muted);margin-bottom:24px}
+.session-summary{padding:24px;background:#f6f3fc;border:1px solid #e2d9f3;border-radius:18px;margin-bottom:24px}
+.session-summary h3,.session-options h3{font-size:18px;margin-bottom:12px;line-height:1.4}
+.session-summary p,.session-options p{font-size:14px;line-height:1.8;color:var(--muted)}
+.session-summary .primary{margin-top:20px}.session-options{margin-bottom:24px}
+.session-options .text-button{font-size:14px;margin-top:12px;min-height:44px}
+.eyebrow{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:12px}
+.technical-details{border-top:1px solid var(--border);margin-top:22px;padding-top:16px;overflow-wrap:anywhere}
+.technical-details>summary{font-size:13px;font-weight:600;color:#65438d;min-height:40px;display:flex;align-items:center}
+.evidence .policy-passage{padding:20px;margin:16px 0;background:#fff;border:1px solid var(--border);border-radius:16px}
+.evidence .policy-passage>summary{gap:18px;line-height:1.6;padding:4px 0;font-size:15px}
+.evidence .policy-passage>summary>span:last-child{font-size:12px;color:#7638bd;white-space:nowrap}
+.evidence .policy-text{font-size:14px;line-height:1.85;margin:16px 0;white-space:pre-wrap}
+.policy-source-link{display:inline-block;color:#7134bd;text-decoration:underline;text-underline-offset:4px;line-height:1.8;font-size:13px}
+@media(prefers-reduced-motion:reduce){.next-action:not(:disabled){animation:none}}

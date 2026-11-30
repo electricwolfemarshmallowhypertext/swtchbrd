@@ -27,15 +27,16 @@ test('refund approval, failed acknowledgement recovery, real diagnostics and per
   await expect(page.locator('.receipt')).toHaveCount(0);
   await nav(page, 'Knowledge');
   const policy = page.locator('.evidence details').filter({hasText: 'Duplicate charge refunds'}).first();
-  await policy.locator('summary').click();
+  await policy.locator(':scope > summary').click();
+  await policy.getByText('Source and retrieval details', {exact: true}).click();
   await expect(policy.getByText('Synthetic support document · Version 1')).toBeVisible();
-  const sourceLink = policy.getByRole('link', {name: /duplicate-refunds.md · Lines/});
+  const sourceLink = policy.getByRole('link', {name: 'Open full sample document ↗'});
   await expect(sourceLink).toBeVisible();
   const sourceResponse = await page.request.get((await sourceLink.getAttribute('href'))!);
   expect(sourceResponse.status()).toBe(200);
   expect(await sourceResponse.text()).toContain('synthetic = true');
-  const excerpt = await policy.locator('p').filter({hasNot: page.locator('.source-label')}).allTextContents();
-  expect(await sourceResponse.text()).toContain(excerpt.at(-1)!);
+  const excerpt = await policy.locator('.policy-text').textContent();
+  expect(await sourceResponse.text()).toContain(excerpt!);
   await page.screenshot({path: '../data/validation/chunk-evidence.png', fullPage: true, animations: 'disabled'});
   await page.getByRole('button', {name: 'Close Knowledge'}).click();
   await nav(page, 'Tools');
@@ -76,6 +77,7 @@ test('refund approval, failed acknowledgement recovery, real diagnostics and per
   await page.locator('.conversation-scroll').evaluate(el => el.scrollTo(0, el.scrollHeight));
   await page.screenshot({path: 'test-results/refund-recovery.png', fullPage: true, animations: 'disabled'});
   await nav(page, 'Sessions');
+  await page.getByRole('button', {name: 'Choose a demo account'}).click();
   await page.getByRole('button', {name: 'New session', exact: true}).click();
   await page.getByRole('button', {name: 'Ask an unknown policy question'}).click();
   await expect(page.locator('.ticket')).toBeVisible();
@@ -137,6 +139,7 @@ test('retrieval failure is explicit and cancellation does not create a success',
   await expect(page.locator('.ticket')).toBeVisible();
   await expect(page.locator('.receipt')).toHaveCount(0);
   await nav(page, 'Sessions');
+  await page.getByRole('button', {name: 'Choose a demo account'}).click();
   await page.getByRole('button', {name: 'New session', exact: true}).click();
   await message(page, 'I was charged twice');
   await page.getByRole('button', {name: 'Stop response'}).click();

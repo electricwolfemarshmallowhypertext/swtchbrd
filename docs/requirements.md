@@ -225,3 +225,12 @@ The brief now explicitly supplies these deliverables; do not keep treating them 
 - [x] Removed repeated voice-unavailable banners and provider/cost jargon from the main workspace. Chat is labeled when voice is disabled; the microphone remains disabled with an accurate explanation. Guided mode explicitly identifies scripted responses and simulated payments.
 - [x] Simplified supporting copy and ready-state instructions. No voice activation, provider configuration change or deployment.
 - [x] TypeScript and production build passed; existing bundle-size warning remains. Desktop active conversation and desktop/mobile onboarding screenshots inspected. Browser regression results: 18 passed and one live-provider test skipped on the first run; one obsolete-copy assertion was corrected and its full refund/recovery test passed separately. All 19 offline browser cases passed across those runs. Temporary test server stopped.
+
+## November 30: guided next steps and readable panels
+
+- [x] Sessions explains the current conversation, resumes the same session, and separates account/scenario selection from technical session references.
+- [x] Knowledge explains why passages appear, shows readable policy text and full-source links, and collapses identifiers/similarity metadata under source details. Empty state explains how to retrieve policies.
+- [x] Start, verification, approval and receipt controls receive a finite two-cycle nudge when they appear; disabled controls and reduced-motion preferences suppress animation. No timers advance application state or authorize actions.
+- [x] TypeScript and production build passed. No backend/provider changes, paid calls, deployment or voice activation.
+
+- [x] Nine focused browser cases passed across the main run and a synchronization-corrected rerun; checked policy source retrieval, existing-session resume, reduced motion, refund authorization, recovery and responsive layouts. Sessions and Knowledge screenshots inspected. Temporary local server stopped.
