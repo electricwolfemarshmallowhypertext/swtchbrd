@@ -4,7 +4,20 @@
 
 ## Local guided mode
 
-Follow the [README installation commands](../README.md#local-development-and-testing). Python 3.12 and Node 24 match the container build. The embedding download needs network access; guided chat itself needs no paid provider.
+Requires Python 3.12 and Node.js 24. From the repository directory in PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m scripts.download_model
+Set-Location frontend
+npm ci
+npm run build
+Set-Location ..
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8017
+```
+
+Open [localhost:8017](http://localhost:8017). The model-download command needs internet access. The default guided mode does not require a paid API key; inference and voice are disabled by default. Existing environment settings can override those defaults.
 
 No `.env` is required for defaults. If you create one from [.env.example](../.env.example), do not overwrite an existing file. Keep `ENABLE_LIVE_AI=false` and `ENABLE_VOICE=false` for offline/guided verification. Environment variables can override the file. Never commit credentials.
 

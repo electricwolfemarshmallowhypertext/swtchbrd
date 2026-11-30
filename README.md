@@ -31,27 +31,6 @@ The request indicator distinguishes listening, thinking, acting, and a confirmed
 | Voice | ElevenLabs Speech Engine is integrated and enabled on the VPS. The user confirmed successful live voice testing on November 30. |
 | Diagnostics | Recorded tool events, policy sources, timing, and redacted model-request traces. Model usage appears only when recorded; cost figures are estimates. |
 
-## Local development and testing
-
-Local setup is optional for development, regression tests and isolated load testing. Use the deployed application for the demo; do not run load tests against the public service.
-
-Requires Python 3.12 and Node.js 24. From the repository directory in PowerShell:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m scripts.download_model
-Set-Location frontend
-npm ci
-npm run build
-Set-Location ..
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8017
-```
-
-Open [localhost:8017](http://localhost:8017). The model-download command needs internet access. The default guided mode does not require a paid API key; inference and voice are disabled by default. Existing environment settings can override those defaults.
-
-See [.env.example](.env.example) and [setup and operations](docs/operations.md) for configuration, Docker, and verification commands. Keep keys in an ignored `.env` file.
-
 ## How it is built
 
 React and TypeScript provide the interface. FastAPI handles conversations and actions. SQLite stores session state and receipts. Qdrant searches chunks of labeled synthetic support policies using local BGE embeddings. OpenRouter supplies the configured reasoning model; ElevenLabs supplies the voice integration.
