@@ -1,6 +1,6 @@
 # swtchbrd
 
-[Technical architecture](docs/architecture.md) Â· [Setup and operations](docs/operations.md) Â· [Open the demo](https://swtchbrd.moop.fyi/)
+[Technical architecture](docs/architecture.md) · [Setup and operations](docs/operations.md) · [Open the demo](https://swtchbrd.moop.fyi/)
 
 Voice. Chat. Action.
 
@@ -64,6 +64,6 @@ Read the [technical architecture](docs/architecture.md) for the exact tools, str
 
 ## License
 
-Copyright Â© 2026 Antiparty, Inc. All rights reserved. SWTCHBRD is proprietary software. Public availability does not grant an open-source license. See [LICENSE](LICENSE) for the terms, including the applicable-law and GitHub Terms of Service exceptions.
+Copyright © 2026 Antiparty, Inc. All rights reserved. SWTCHBRD is proprietary software. Public availability does not grant an open-source license. See [LICENSE](LICENSE) for the terms, including the applicable-law and GitHub Terms of Service exceptions.
 
 Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [license audit and ownership-verification limits](docs/license-audit.md).

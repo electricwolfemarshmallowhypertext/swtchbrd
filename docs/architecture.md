@@ -1,6 +1,6 @@
 # Technical architecture
 
-[README](../README.md) Â· [Setup and operations](operations.md)
+[README](../README.md) · [Setup and operations](operations.md)
 
 This document describes the checked-in implementation as of November 30, 2026. It distinguishes source behavior, recorded offline verification, and live acceptance. It does not certify the deployed version or production readiness.
 
