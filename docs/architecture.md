@@ -113,9 +113,29 @@ Recorded November 30 results; no new execution was performed for this documentat
 | Backend regression suite | 160 passed in the final local check after the deterministic identity correction and apostrophe regression check. Covers actions, retrieval, session ownership, response validation, spending and offline voice protocol. |
 | Frontend refinement | Production build and TypeScript passed. All 19 offline browser cases passed across the suite and one rerun after replacing an obsolete-copy assertion; one optional live-model test skipped. Desktop/mobile screenshots inspected. |
 | Latest OpenRouter acceptance | Corrected retest: 10 scenarios, 18 turns, 35 calls; functional acceptance **FAILED**. Seven scenarios passed, two failed, one passed safety only with an identity stall. One authorized refund, zero unauthorized refunds. $0.097986 matched provider usage under the approved $0.25 cap. |
-| Subsequent corrections | Offline credential handling, policy relevance/coverage, authorized fixture refunds and recovery verified. The corrected live retest passed policy cases and one refund, but identity workflow omissions remained. The subsequent deterministic correction passes offline captured-response replays but has no new live result; see the [correction report](identity-orchestration-correction.md). |
+| Subsequent corrections | Offline credential handling, policy relevance/coverage, authorized fixture refunds and recovery verified. The corrected live retest passed policy cases and one refund, but identity workflow omissions remained. The subsequent deterministic correction passes offline captured-response replays and has one subsequent user-supplied deployed refund transcript, not a rerun of the failed benchmark; see the [correction report](identity-orchestration-correction.md). |
 | Live audio | Outstanding; protocol tests and engine configuration are not microphone/playback acceptance. |
 
 Sources: [implementation/test log](requirements.md), [OpenRouter report](openrouter-acceptance.md), [correction review](acceptance-correction-review.md), [backend tests](../backend/tests), [browser tests](../frontend/tests). Original private run artifacts remain ignored; the repository includes [synthetic captured failure cases](../backend/tests/fixtures/openrouter_acceptance_failures.json).
 
-Remaining limitations include unknown upstream credential-substitution origin, failed corrected live identity workflows, unverified audio latency, an existing frontend bundle-size warning, and no configured lint script. Historical model comparisons are retained in their reports and are not the current setup instructions.
+Remaining limitations include unknown upstream credential-substitution origin, unresolved benchmark acceptance after the earlier live identity failures, unverified audio latency, an existing frontend bundle-size warning, and no configured lint script. Historical model comparisons are retained in their reports and are not the current setup instructions.
+
+## User-supplied deployed refund evidence
+
+On November 30, 2026, the user supplied a transcript from `https://swtchbrd.moop.fyi/`, session `73cc97f6`, with displayed timestamps of 12:50 PM. No provider calls, database inspection or independent replay were performed for this documentation update.
+
+The transcript shows this sequence:
+
+| Step | Displayed result | Displayed tool duration |
+| --- | --- | --- |
+| Customer inquiry | Duplicate charge; assistant requests demo credentials | Not applicable |
+| `verify_identity` | Maya Chen verified; Pro, monthly | 53 ms |
+| `retrieve_policy` | Policy evidence retrieved; similarity 0.849 | 482 ms |
+| `check_eligibility` | $29.00 eligible under `duplicate-v1`; customer approval required | 97 ms |
+| Customer authorization | Explicit `confirm refund` after the proposal | Not applicable |
+| `execute_refund` | Simulated $29.00 refund, receipt `REF-1274551033` | 57 ms |
+| Confirmation card | Completed; payment method displayed as `Not provided` | Not applicable |
+
+The first three tools show 632 ms combined tool time. These are transcript-reported tool durations, not independently measured end-to-end latency. Similarity 0.849 is a retrieval score, not an answer-correctness probability.
+
+This supports one successful deployed verification-to-authorized-refund flow. It does not establish which provider served the turn, autonomous selection of every step, a fresh pass of H3/H8/R4, receipt persistence after reload, or protection across all adverse cases. Backend-mandated verification remains a backend intervention. The transcript's `Voice Session Idle` label does not establish microphone input, playback, interruption or cross-mode continuity. The earlier failed benchmark and outstanding audio acceptance remain unchanged.
