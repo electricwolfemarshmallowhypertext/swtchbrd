@@ -234,3 +234,8 @@ The brief now explicitly supplies these deliverables; do not keep treating them 
 - [x] TypeScript and production build passed. No backend/provider changes, paid calls, deployment or voice activation.
 
 - [x] Nine focused browser cases passed across the main run and a synchronization-corrected rerun; checked policy source retrieval, existing-session resume, reduced motion, refund authorization, recovery and responsive layouts. Sessions and Knowledge screenshots inspected. Temporary local server stopped.
+
+## November 30: compact chat and voice controls
+
+- [x] Composer replaces the waveform within one adaptive control surface; desktop no longer stacks chat over a separate voice bar. Keyboard/microphone controls remain accessible and session behavior is unchanged.
+- [x] Build and four focused offline browser cases passed; desktop screenshot inspected and control height measured at 101px. Temporary server stopped. No paid calls, voice activation or deployment.

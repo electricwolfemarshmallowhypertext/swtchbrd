@@ -53,15 +53,16 @@ export function LiveSignal({signal, voiceActive, speaking, connecting, voiceAvai
   setText: (text: string) => void; onSend: () => void; onVoice: () => void; onKeyboard: () => void; onMore: () => void; onStop: () => void; getVolume: () => number;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
-  return <div className={`live-signal-wrap state-${signal.kind}`}>
+  return <div className={`live-signal-wrap state-${signal.kind} ${composing ? 'is-composing' : ''}`}>
+
+    <div className="live-signal" data-testid="live-signal" data-state={signal.kind}>
+      <div className="signal-status-icon"><SignalIcon kind={signal.kind}/></div>
+      <div className="signal-copy"><strong role="status" aria-live="polite">{signal.label}</strong><span>{signal.description}</span>{voiceActive && <small>{speaking ? 'Agent audio · Interrupt by speaking' : 'Microphone active'}</small>}</div>
     {composing && <form className="chat-composer" onSubmit={event => {event.preventDefault(); onSend();}}>
       <label className="sr-only" htmlFor="message">Message</label><textarea ref={inputRef} id="message" rows={2} maxLength={2000} value={text} onChange={event => setText(event.target.value)} placeholder="Type your message…" disabled={!canStart || voiceActive || connecting} onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey) {event.preventDefault(); onSend();}}}/>
       {busy ? <button type="button" className="send-button" onClick={onStop} aria-label="Stop response"><Square size={17}/></button> : <button className="send-button" aria-label="Send message" disabled={!canStart || !text.trim() || voiceActive || connecting}><Send size={19}/></button>}
     </form>}
-    <div className="live-signal" data-testid="live-signal" data-state={signal.kind}>
-      <div className="signal-status-icon"><SignalIcon kind={signal.kind}/></div>
-      <div className="signal-copy"><strong role="status" aria-live="polite">{signal.label}</strong><span>{signal.description}</span>{voiceActive && <small>{speaking ? 'Agent audio · Interrupt by speaking' : 'Microphone active'}</small>}</div>
-      <SignalWave signal={signal} audioActive={voiceActive} getVolume={getVolume}/>
+      {!composing && <SignalWave signal={signal} audioActive={voiceActive} getVolume={getVolume}/>}
       <div className="signal-controls">
         <button className={`round-button microphone ${voiceActive ? 'active' : ''}`} aria-label={voiceActive ? 'End voice' : 'Switch to voice'} title={voiceAvailable ? voiceActive ? 'End voice session' : 'Switch to voice' : 'Voice is not enabled for this session. Continue in chat.'} disabled={!canStart || connecting || (!voiceActive && (busy || !voiceAvailable))} onClick={onVoice}>{voiceActive ? <MicOff size={22}/> : <Mic size={22}/>}</button>
         <button className={`round-button ${composing ? 'selected' : ''}`} aria-label="Switch to chat" aria-pressed={composing} disabled={connecting} onClick={onKeyboard}><Keyboard size={23}/></button>
